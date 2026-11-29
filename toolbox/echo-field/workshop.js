@@ -1,5 +1,5 @@
 import {escape as esc} from './core.js?v=1.5.0'
-import {parseWords,prepareVocabulary} from './workshop-words.js'
+import {parseWords,prepareVocabulary} from './workshop-words.js?v=1.7.1'
 import {printableVocabulary} from './workshop-pdf.js'
 import {verifyPublisher,publishingAllowed,works,workLink,publishWork} from './workshop-gallery.js'
 
