@@ -55,7 +55,16 @@ export async function unlockPrivate(raw) {
 }
 
 export const newStudyKey = async () => (await request('echo/key',ownerAccess(),{method:'POST'})).json()
-export const privateAudio = async id => (await request('echo/audio/'+encodeURIComponent(id),studyAccess())).blob()
+export async function privateAudio(id) {
+  const response=await request('echo/audio/'+encodeURIComponent(id),studyAccess(),{headers:{Accept:'application/json'}})
+  if (response.headers.get('Content-Type')?.includes('application/json')) {
+    const media=await response.json()
+    if (typeof media.url!=='string' || !media.url.startsWith('https://') || !Number.isFinite(media.validUntil))
+      throw new Error('私人听力播放地址无效。')
+    return media
+  }
+  return {blob:await response.blob()}
+}
 export const privateCaptions = async id => (await request('echo/captions/'+encodeURIComponent(id),studyAccess())).json()
 
 async function audioMime(file) {
@@ -118,4 +127,3 @@ export async function syncLibrary(files, progress, quota=Infinity) {
   }
   return {synced,errors,rows:await privateCatalog(token)}
 }
-
