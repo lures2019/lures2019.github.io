@@ -22,3 +22,5 @@ button,.textCta{border-color:#405953;background:#233932;color:#eff6e8}.textCta{b
 
 
 .dailyWords{display:flex;flex-wrap:wrap;gap:7px;counter-reset:daily}.dailyWords span{counter-increment:daily;display:inline-flex;gap:7px;color:#f4e4ca;border:1px solid #49655b;background:#182725;border-radius:7px;padding:5px 8px}.dailyWords span::before{content:counter(daily,decimal-leading-zero);font-size:.73em;color:#afc8b7;align-self:center}
+.shelfTabs{display:grid;gap:5px}.shelfGroup{margin:8px 0 2px;color:var(--gold);font-size:.8rem;font-weight:700;grid-column:1/-1}.shelfGroup:first-child{margin-top:0}.shelfTabs small{flex:none}.catalogueGrid form+h3{margin:16px 0 7px}
+@media(max-width:660px){.shelfTabs{grid-template-columns:repeat(2,minmax(0,1fr))}.shelfTabs button{padding:6px 8px;font-size:.85rem}}
