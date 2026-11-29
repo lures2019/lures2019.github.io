@@ -70,6 +70,10 @@ export async function resumeCloud () {
   }, false)
   session = (await response.json()).session
   sessionStorage.setItem(sessionKey, session)
+  if (sessionStorage.getItem('echo-field-after-github') === login.state) {
+    sessionStorage.removeItem('echo-field-after-github')
+    location.replace('/toolbox/echo-field/#exam')
+  }
 }
 
 export async function remoteRevision () {
@@ -131,3 +135,4 @@ export async function listCloudShares () {
 export async function closeCloudShare (id) {
   await request('shares/' + id, { method: 'DELETE' })
 }
+
