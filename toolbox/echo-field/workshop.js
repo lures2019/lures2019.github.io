@@ -33,7 +33,8 @@ function previewWords() {
     '<label>释义<input data-row="'+index+'" data-field="meaning" maxlength="80" value="'+esc(row.meaning)+'"></label>'+
     '<label>例句<input data-row="'+index+'" data-field="sentence" maxlength="180" value="'+esc(row.sentence)+'" placeholder="此义项待补例句"></label>'+
     '<label>例句译文<input data-row="'+index+'" data-field="translation" maxlength="120" value="'+esc(row.translation)+'"></label>'+
-    (row.difficult?'<p class="help">难词 '+esc(row.difficult)+'</p>':'')+'</article>').join('')
+    (row.difficult?'<p class="help">难词 '+esc(row.difficult)+'</p>':'')+
+    (row.credit?'<p class="help">'+esc(row.credit)+'</p>':'')+'</article>').join('')
   $('word-count').textContent=rows.length+' 词'
   $('export-pdf').disabled=$('export-dictation').disabled=!rows.length
   $('save-review-words').disabled=!rows.length
@@ -176,7 +177,7 @@ function browserVoice(text,lang,speed) {
 }
 
 async function speech(text,lang,speed) {
-  if(location.hostname==='127.0.0.1'){
+  if(['127.0.0.1','localhost'].includes(location.hostname)){
     const response=await fetch('./workshop-voice',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({text,lang,speed})})
     if(response.ok){
@@ -214,7 +215,8 @@ $('export-dictation').onclick=()=>working($('export-dictation'),'正在准备英
     const zh=await speech(row.meaning,'zh',1)
     parts.push(en,gap,en,gap,en,gap,zh,gap+1)
   }
-  await download(wave(parts),'词汇听写.wav','wav','听写音频','words')
+  const title=dailyPacket?$('sheet-title').value.trim()+' · 听写':'词汇听写'
+  await download(wave(parts),title+'.wav','wav','听写音频','words')
   status('听写音频已生成，每个英文词三遍，中文一遍。')
 })
 

@@ -1,5 +1,5 @@
 import {escape as esc, localDay} from './core.js?v=1.5.0'
-import {lookup} from './workshop-words.js?v=1.7.1'
+import {lookup} from './workshop-words.js?v=2.1.0'
 
 const general='https://www.newgeneralservicelist.com/'
 const books=[['ngsl','通用高频词 NGSL','new-general-service-list'],['ngsl1','通用高频前 1000','new-general-service-list'],['spoken','口语高频 NGSL-S','ngsl-spoken'],['nawl','学术高频 NAWL','new-academic-word-list'],['tsl','托业高频 TSL','toeic-service-list'],['bsl','商务高频 BSL','business-service-list'],['zk','中考'],['gk','高考'],['cet4','大学英语四级'],['cet6','大学英语六级'],['ky','考研英语'],['ielts','雅思'],['toefl','托福'],['gre','GRE']]
@@ -17,7 +17,7 @@ async function read(part){
  if(!got.ok)throw new Error('词本暂时无法读取。')
  return got.json()
 }
-export async function vocabularyBooks(){const {counts}=await read('index');return books.filter(([id])=>Number.isInteger(counts[id])).map(([id,name])=>({id,name,count:counts[id]}))}
+export async function vocabularyBooks(){const {counts}=await read('index');return books.filter(([id])=>Number.isInteger(counts[id])).map(([id,name,source])=>({id,name,count:counts[id],frequency:!!source}))}
 export const loadWordbook=id=>{if(!books.some(row=>row[0]===id))throw new Error('找不到这个词本。');return read(id)}
 export const definitionFor=async word=>[...new Set([coreMeanings[word],...ink(await lookup(word))].filter(Boolean))]
 export function createShelf({write,render,notice}){
@@ -54,12 +54,13 @@ export function createShelf({write,render,notice}){
  }
  function html(){
   const data=rows(), list=onpage(), max=Math.max(1,Math.ceil(data.length/pageSize))
+  const group=(name,frequency)=>'<p class="shelfGroup">'+name+'</p>'+books.filter(([id,,source])=>Number.isInteger(table[id])&&!!source===frequency).map(([id,name])=>
+   '<button type="button" data-action="shelf-open" data-value="'+id+'" aria-pressed="'+(id===book)+'">'+name+' <small>'+table[id]+'</small></button>').join('')
   const preview=picked?'<div class="wordInspect"><h2 lang="en">'+esc(picked)+'</h2>'+(ipa?'<p class="quiet-text">/'+esc(ipa)+'/</p>':'')+
    (meanings.length?'<p>选择要练的义项</p>'+meanings.map((meaning,i)=>btn(esc(meaning),'sense',String(i),busy)).join(''):'<p class="quiet-text">正在读取释义，或该词的释义暂缺。</p>')+'</div>':
    '<div class="wordInspect"><h2>词条预览</h2><p class="quiet-text">点开一个词，可以核对音标和义项。</p></div>'
   return '<div class="editionHead"><span class="submark">LEXICON</span><h1>词本航图</h1>'+tip()+'</div>'+
-   '<div class="shelfGrid"><aside class="panel shelfTabs" aria-label="可用词本">'+books.filter(([id])=>Number.isInteger(table[id])).map(([id,name])=>
-   '<button type="button" data-action="shelf-open" data-value="'+id+'" aria-pressed="'+(id===book)+'">'+name+' <small>'+(table[id]??'')+'</small></button>').join('')+'</aside>'+
+   '<div class="shelfGrid"><aside class="panel shelfTabs" aria-label="可用词本">'+group('高频词本',true)+group('考试词本',false)+'</aside>'+
    '<section class="panel shelfList"><div class="spread"><h2>'+title(book)+'</h2><span class="pill">已选 '+selected.size+'</span></div><form id="shelf-search" class="answer"><input type="search" name="query" value="'+esc(search)+'" placeholder="如 bank 或 improve" aria-label="搜索当前词本"><button>搜索</button></form>'+
    (bad?'<p class="bad">'+esc(bad)+'</p>':'')+
    '<div class="lexemes">'+list.map(word=>'<button type="button" data-action="shelf-inspect" data-value="'+esc(word)+'" lang="en" aria-pressed="'+(word===picked)+'">'+(selected.has(word)?'✓ ':'')+esc(word)+'</button>').join('')+'</div>'+

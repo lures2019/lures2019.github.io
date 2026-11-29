@@ -1,11 +1,12 @@
 const DICTIONARY = new Map()
+const EXAMPLE_CATALOG = new Map()
 const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)?/g
 const HAN = /[\u3400-\u9fff]/
 const BASIC_FORMS = 'a an the i me my mine we us our ours you your yours he him his she her hers it its they them their theirs who whom whose this that these those am is are be been being was were have has had having do does did done doing can could may might will would shall should must to of for from with without and or but if as than then there at on into in by about yes no not sat went got made ran test tests'.split(' ')
 
 const examples = {
   the:[['定冠词','Please close the door.','请把门关上。']],
-  be:[['是 在','I want to be a teacher.','我想当老师。']],
+  be:[['是 当 成为','I will be a teacher.','我会成为一名老师。'],['在','I will be at home.','我会在家。']],
   and:[['和 并且','I like apples and pears.','我喜欢苹果和梨。']],
   of:[['的','This is a photo of my dog.','这是我家狗狗的照片。']],
   to:[['到 向','We walk to school.','我们走路去学校。']],
@@ -112,6 +113,20 @@ function findExamples(word, meaning, bank) {
   return [...curated,...(bank[word] || []).filter(([, ,zh])=>terms.some(term=>term.length>1 && compact(zh).includes(term))) ]
 }
 
+async function openExamples(word, meaning) {
+  const group=Math.floor((word.charCodeAt(0)-97)/4)
+  const terms=glosses(meaning).filter(term=>term.length>1)
+  if (!/^[a-z]+$/.test(word) || !terms.length) return []
+  if (!EXAMPLE_CATALOG.has(group)) {
+    EXAMPLE_CATALOG.set(group,fetch('./review-examples-'+group+'.json?v=2.1.0')
+      .then(response=>response.ok?response.json():null).catch(()=>null))
+  }
+  const catalog=await EXAMPLE_CATALOG.get(group)
+  return (catalog?.words[word] || []).map(index=>catalog.pairs[index])
+    .filter(([,zh])=>terms.some(term=>compact(zh).includes(term)))
+    .map(([en,zh])=>['',en,zh,'例句：Tatoeba · CC BY 2.0 FR'])
+}
+
 const ipa = value => (value || '').replaceAll("'",'ˈ').replaceAll(':','ː').replaceAll('ai','aɪ').replaceAll('ei','eɪ')
 
 async function simpleExample(sample, word, common) {
@@ -119,11 +134,12 @@ async function simpleExample(sample, word, common) {
   const tokens=new Set((sample[1].match(WORD)||[]).map(key=>key.toLowerCase().replaceAll('’',"'")))
   const difficult=[...tokens].filter(key=>key!==word && !common.has(key))
   if (difficult.length>1) return null
-  if (!difficult.length) return {sentence:sample[1],translation:sample[2],difficult:''}
+  const result={sentence:sample[1],translation:sample[2],difficult:'',credit:sample[3] || ''}
+  if (!difficult.length) return result
   const key=difficult[0]
   const value=(await lookup(key))?.[1]?.[0]
   if (!value || !HAN.test(value)) return null
-  return {sentence:sample[1],translation:sample[2],difficult:key+'　'+value.split(/[；;]/)[0]}
+  return {...result,difficult:key+'　'+value.split(/[；;]/)[0]}
 }
 
 async function onDeviceExample(word,meaning) {
@@ -159,6 +175,12 @@ export async function prepareVocabulary(input) {
     for (const choice of sampleChoices) {
       sample=await simpleExample(choice,word,common)
       if (sample) break
+    }
+    if (!sample) {
+      for (const choice of await openExamples(word,sense)) {
+        sample=await simpleExample(choice,word,common)
+        if (sample) break
+      }
     }
     sample ||= await simpleExample(await onDeviceExample(word,sense),word,common)
     output.push({word:row.word,ipa:ipa(dictionary?.[0]),meaning:sense,

@@ -1,0 +1,6 @@
+Selected bilingual example sentences are provided by Tatoeba contributors.
+Original collection and contributors: https://tatoeba.org/en/downloads
+Parallel corpus: https://opus.nlpl.eu/Tatoeba/corpus/version/v2026-07-08
+Licence: Creative Commons Attribution 2.0 France, https://creativecommons.org/licenses/by/2.0/fr/
+OPUS citation: J. Tiedemann (2012), Parallel Data, Tools and Interfaces in OPUS, LREC 2012.
+The adaptation selects and indexes shorter pairs. Sentence wording is unchanged.
