@@ -24,8 +24,8 @@ export function allCards(profile) {
   const entries=new Map()
   for(const book of profile.books) for(const item of book.items || []) {
     if (!item?.id || !item.en?.trim() || !item.zh?.trim()) continue
-    const key=normalized(item.en)+'|'+item.zh.trim().toLowerCase()
-    if (!entries.has(key)) entries.set(key,{...item,book:book.name})
+    const key=book.id+'|'+normalized(item.en)+'|'+item.zh.trim().toLowerCase()
+    if (!entries.has(key)) entries.set(key,{...item,book:book.name,bookId:book.id})
   }
   return [...entries.values()]
 }
@@ -36,7 +36,9 @@ export function accepts(card,mode,answer) {
   const tidy=english?trimEn:trimZh
   const value=tidy(answer)
   if(!value)return false
-  const variants=(english?card.en:card.zh).split(/[、，,；;\/｜|]+/).map(part=>tidy(part.replace(/^(?:n|adj|v|vi|vt|adv)\.\s*/i,'')))
+  const alternate=!english&&Array.isArray(card.reviewAliases)?card.reviewAliases.filter(text=>typeof text==='string'):[]
+  const raw=[...(english?card.en:card.zh).split(/[、，,；;\/｜|]+/),...alternate].map(part=>part.replace(/^(?:n|adj|v|vi|vt|adv)\.\s*/i,''))
+  const variants=(english?raw:raw.flatMap(part=>[part,part.replace(/（[^）]*）|\([^)]*\)/g,'')])).map(tidy).filter(Boolean)
   return value===tidy(english?card.en:card.zh) || variants.includes(value)
 }
 export const weekStart = (date=new Date()) => dayOffset(-((date.getDay()+6)%7),date)
@@ -70,7 +72,7 @@ export function gradeWord(profile,q,correct,repeat=false) {
     }
     const wrong=quest.weak[q.card.id]
     if(wrong?.pending){
-      const dirs=(wrong.dirs||[wrong.dir]).filter(dir=>dir!==q.dir && !(q.dir==='dictation'&&dir==='zh-en'))
+      const dirs=(wrong.dirs||[wrong.dir]).filter(dir=>dir!==q.dir)
       wrong.dirs=dirs
       wrong.pending=dirs.length>0
     }
@@ -83,7 +85,8 @@ export function gradeWord(profile,q,correct,repeat=false) {
     target.reviews=(target.reviews||0)+1
     if(q.dir==='dictation')target.dictate=(target.dictate||0)+1
     if(!correct){target.interval=0;target.due=today}
-    if(correct && (!target.due || target.due<=today)){
+    if(correct && quest.weak[q.card.id]?.pending)target.due=today
+    else if(correct && (!target.due || target.due<=today)){
       target.interval=intervals.find(days=>days>(target.interval||0)) || intervals[intervals.length-1]
       target.due=dayOffset(target.interval)
     }
@@ -92,7 +95,8 @@ export function gradeWord(profile,q,correct,repeat=false) {
 }
 export function growth(profile) {
   const minutes=Math.floor(Object.values(profile.events).reduce((sum,day)=>sum+(Number(day?.seconds)||0),0)/60)
-  const words=allCards(profile).filter(card=>profile.reviewQuest.mastered[card.id]?.en && profile.reviewQuest.mastered[card.id]?.zh).length
+  const words=new Set(allCards(profile).filter(card=>profile.reviewQuest.mastered[card.id]?.en && profile.reviewQuest.mastered[card.id]?.zh)
+   .map(card=>normalized(card.en)+'|'+trimZh(card.zh))).size
   const gate=[[0,0],[10,3],[30,10],[90,25],[180,55]]
   const level=gate.filter(([min,known])=>minutes>=min && words>=known).length
   return {level,minutes,words,next:gate[level]||null}

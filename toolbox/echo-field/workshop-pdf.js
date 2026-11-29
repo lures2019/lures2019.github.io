@@ -66,7 +66,7 @@ function assetsToPdf(jpegs, width, height) {
   return new Blob(parts, {type:'application/pdf'})
 }
 
-export async function printableVocabulary(title, entries, makeCanvas=()=>document.createElement('canvas')) {
+export async function printableVocabulary(title, entries, makeCanvas=()=>document.createElement('canvas'), options={}) {
   if (!entries.length) throw new Error('请先生成词汇表。')
   const width = Math.round(WIDTH*SCALE), height = Math.round(HEIGHT*SCALE)
   const canvas = makeCanvas()
@@ -80,7 +80,7 @@ export async function printableVocabulary(title, entries, makeCanvas=()=>documen
     const meaning = wrap(ctx,row.meaning || '释义待补', '11.5px '+sans, 436)
     const sentence = wrap(ctx,row.sentence || '例句待补',sentenceFont,436)
     const translation = wrap(ctx,row.translation,translationFont,436)
-    const notes = wrap(ctx,row.difficult || '',translationFont,436)
+    const notes = wrap(ctx,[row.difficult,row.credit].filter(Boolean).join('  ·  '),translationFont,436)
     return {row,meaning,sentence,translation,notes,height:45+15*meaning.length+17*sentence.length+15*translation.length+15*notes.length}
   })
   const pages = [[]]
@@ -91,13 +91,36 @@ export async function printableVocabulary(title, entries, makeCanvas=()=>documen
     used += item.height
   }
   const images = []
+  const capture = async () => {
+    const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('无法生成 PDF 页面。')),'image/jpeg',.96))
+    images.push(new Uint8Array(await jpeg.arrayBuffer()))
+  }
+  const practicePages=options.practice?Math.ceil(entries.length/13):0
+  const pageCount=practicePages+pages.length
+  if(options.practice)for(let page=0;page<practicePages;page++){
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,WIDTH,HEIGHT)
+    ctx.fillStyle=accent;ctx.fillRect(43,39,23,4)
+    write(ctx,'回声岛  /  每日听写',75,45,'700 10.5px '+sans,accent)
+    const headline=wrap(ctx,title,'700 25px '+serif,509).slice(0,2)
+    headline.forEach((line,i)=>write(ctx,line,43,91+i*30,'700 25px '+serif,ink))
+    const y=147+(headline.length-1)*27
+    write(ctx,'姓名 _______________________    日期 ________________',43,y-14,'11px '+sans,muted)
+    write(ctx,'播放同日音频，按编号写下英文。参考词义、音标与例句见后页。',43,y+8,'11px '+sans,muted)
+    for(const [i] of entries.slice(page*13,(page+1)*13).entries()){
+      const baseline=y+47+i*43
+      write(ctx,String(page*13+i+1).padStart(2,'0'),45,baseline-5,'700 10px '+sans,accent)
+      ctx.strokeStyle=rule;ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(79,baseline);ctx.lineTo(550,baseline);ctx.stroke()
+    }
+    write(ctx,'听写页 · '+(page+1)+' / '+pageCount,43,812,'10px '+sans,muted)
+    await capture()
+  }
   let count = 0
   for (const [page,group] of pages.entries()) {
     ctx.fillStyle = '#fff'
     ctx.fillRect(0,0,WIDTH,HEIGHT)
     ctx.fillStyle = accent
     ctx.fillRect(43,39,23,4)
-    write(ctx,'回声岛  /  词汇讲义',75,45,'700 10.5px '+sans,accent)
+    write(ctx,options.practice?'回声岛  /  参考答案与例句':'回声岛  /  词汇讲义',75,45,'700 10.5px '+sans,accent)
     const heading=wrap(ctx,title,'700 28px '+serif,509).slice(0,2)
     heading.forEach((line,i)=>write(ctx,line,43,92+i*30,'700 28px '+serif,ink))
     const metaY=111+(heading.length-1)*30
@@ -132,10 +155,9 @@ export async function printableVocabulary(title, entries, makeCanvas=()=>documen
     ctx.beginPath();ctx.moveTo(43,793);ctx.lineTo(552,793);ctx.stroke()
     write(ctx,'回声岛 · 英语词汇',43,812,'10px '+sans,muted)
     ctx.textAlign='right'
-    write(ctx,(page+1)+' / '+pages.length,552,812,'700 10px '+sans,accent)
+    write(ctx,(practicePages+page+1)+' / '+pageCount,552,812,'700 10px '+sans,accent)
     ctx.textAlign='left'
-    const jpeg = await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('无法生成 PDF 页面。')),'image/jpeg',.96))
-    images.push(new Uint8Array(await jpeg.arrayBuffer()))
+    await capture()
   }
   return assetsToPdf(images,width,height)
 }

@@ -1,9 +1,40 @@
 const DICTIONARY = new Map()
+const EXAMPLE_CATALOG = new Map()
 const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)?/g
 const HAN = /[\u3400-\u9fff]/
 const BASIC_FORMS = 'a an the i me my mine we us our ours you your yours he him his she her hers it its they them their theirs who whom whose this that these those am is are be been being was were have has had having do does did done doing can could may might will would shall should must to of for from with without and or but if as than then there at on into in by about yes no not sat went got made ran test tests'.split(' ')
 
 const examples = {
+  the:[['定冠词','Please close the door.','请把门关上。']],
+  be:[['是 当 成为','I will be a teacher.','我会成为一名老师。'],['在','I will be at home.','我会在家。']],
+  and:[['和 并且','I like apples and pears.','我喜欢苹果和梨。']],
+  of:[['的','This is a photo of my dog.','这是我家狗狗的照片。']],
+  to:[['到 向','We walk to school.','我们走路去学校。']],
+  a:[['一个 一','I have a pen.','我有一支钢笔。']],
+  in:[['在 里面','The keys are in the box.','钥匙在盒子里。']],
+  have:[['有','They have a small garden.','他们有一个小花园。']],
+  it:[['它','Will it fit in the bag?','它能装进包里吗？']],
+  you:[['你 你们','You can sit here.','你可以坐这里。']],
+  he:[['他','He rides his bike to school.','他骑自行车上学。']],
+  for:[['给 为了','This letter is for you.','这封信是给你的。']],
+  they:[['他们 她们','They are waiting for the bus.','他们在等公交车。']],
+  not:[['不 没有','I am not tired.','我不累。']],
+  that:[['那个','That house has a red door.','那栋房子有一扇红门。']],
+  we:[['我们','We eat lunch together.','我们一起吃午饭。']],
+  on:[['在 上面','Your phone is on the table.','你的手机在桌上。']],
+  with:[['一起 和','She went to the park with me.','她和我一起去了公园。']],
+  do:[['做','I will do my homework after dinner.','我晚饭后做作业。']],
+  as:[['作为','She works as a teacher.','她是做老师的。']],
+  can:[['能 会','He can speak English.','他会说英语。']],
+  at:[['在','We will meet at the station.','我们会在车站见面。']],
+  this:[['这个','This coat is warm.','这件外套很暖和。']],
+  but:[['但是','It is cold, but I feel fine.','天气冷，但我感觉还好。']],
+  from:[['从 来自','I am from a small town.','我来自一个小镇。']],
+  say:[['说','What did you say?','你刚才说什么？']],
+  will:[['将 会','I will call you tomorrow.','我明天会给你打电话。']],
+  or:[['或 或者','Would you like tea or water?','你想喝茶还是水？']],
+  she:[['她','She reads every night.','她每天晚上都读书。']],
+  one:[['一 一个','I need one more chair.','我还需要一把椅子。']],
   bank:[['河岸 河边','We sat on the river bank.','我们坐在河岸上。'],['银行','I went to the bank after school.','放学后我去了银行。']],
   light:[['轻的 轻便','This bag is light.','这个包很轻。'],['光 光线','There is enough light to read.','光线足够看书。'],['灯 电灯','Please turn on the light.','请开灯。'],['点燃','Can you light the fire?','你能把火点起来吗？']],
   practice:[['练习 练 训练','I need more practice before the test.','考试前我需要多练习。'],['实践 惯例','This is a common practice at school.','这是学校里常见的做法。']],
@@ -82,6 +113,20 @@ function findExamples(word, meaning, bank) {
   return [...curated,...(bank[word] || []).filter(([, ,zh])=>terms.some(term=>term.length>1 && compact(zh).includes(term))) ]
 }
 
+async function openExamples(word, meaning) {
+  const group=Math.floor((word.charCodeAt(0)-97)/4)
+  const terms=glosses(meaning).filter(term=>term.length>1)
+  if (!/^[a-z]+$/.test(word) || !terms.length) return []
+  if (!EXAMPLE_CATALOG.has(group)) {
+    EXAMPLE_CATALOG.set(group,fetch('./review-examples-'+group+'.json?v=2.1.0')
+      .then(response=>response.ok?response.json():null).catch(()=>null))
+  }
+  const catalog=await EXAMPLE_CATALOG.get(group)
+  return (catalog?.words[word] || []).map(index=>catalog.pairs[index])
+    .filter(([,zh])=>terms.some(term=>compact(zh).includes(term)))
+    .map(([en,zh])=>['',en,zh,'例句：Tatoeba · CC BY 2.0 FR'])
+}
+
 const ipa = value => (value || '').replaceAll("'",'ˈ').replaceAll(':','ː').replaceAll('ai','aɪ').replaceAll('ei','eɪ')
 
 async function simpleExample(sample, word, common) {
@@ -89,11 +134,12 @@ async function simpleExample(sample, word, common) {
   const tokens=new Set((sample[1].match(WORD)||[]).map(key=>key.toLowerCase().replaceAll('’',"'")))
   const difficult=[...tokens].filter(key=>key!==word && !common.has(key))
   if (difficult.length>1) return null
-  if (!difficult.length) return {sentence:sample[1],translation:sample[2],difficult:''}
+  const result={sentence:sample[1],translation:sample[2],difficult:'',credit:sample[3] || ''}
+  if (!difficult.length) return result
   const key=difficult[0]
   const value=(await lookup(key))?.[1]?.[0]
   if (!value || !HAN.test(value)) return null
-  return {sentence:sample[1],translation:sample[2],difficult:key+'　'+value.split(/[；;]/)[0]}
+  return {...result,difficult:key+'　'+value.split(/[；;]/)[0]}
 }
 
 async function onDeviceExample(word,meaning) {
@@ -129,6 +175,12 @@ export async function prepareVocabulary(input) {
     for (const choice of sampleChoices) {
       sample=await simpleExample(choice,word,common)
       if (sample) break
+    }
+    if (!sample) {
+      for (const choice of await openExamples(word,sense)) {
+        sample=await simpleExample(choice,word,common)
+        if (sample) break
+      }
     }
     sample ||= await simpleExample(await onDeviceExample(word,sense),word,common)
     output.push({word:row.word,ipa:ipa(dictionary?.[0]),meaning:sense,

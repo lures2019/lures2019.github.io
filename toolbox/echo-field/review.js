@@ -1,11 +1,14 @@
 import {escape as esc, localDay, dayOffset} from './core.js?v=1.5.0'
 import {SCENES, ENEMIES, BOSSES, ITEMS, AVATARS, SKINS, PEOPLE, MOUNTS} from './review-world.js?v=2.0.0'
-import {profileKey, readProfile, saveProfile, allCards, accepts, questions, weeklyCards, weekStart, weekIndex, orderCards, gradeWord, growth} from './review-engine.js?v=2.0.0'
+import {profileKey, readProfile, saveProfile, allCards, accepts, questions, weeklyCards, weekStart, weekIndex, orderCards, gradeWord, growth} from './review-engine.js?v=2.1.0'
+import {worldFrame, previewFrame, director, petActions} from './review-experience.js?v=2.1.0'
 
 const $=id=>document.getElementById(id)
 const out=$('stage'), id=profileKey()
-let profile=readProfile(id), pane='', game=null, stage=0, shop='items', mountFamily=0, sequence=0, audioContext
+let profile=readProfile(id), pane='', game=null, stage=0, shop='items', mountFamily=0, audioContext
 let network, team, rank, networkError=''
+const stageDirector=director()
+let shelf, planner, focusShop='', rankFocus='', draftAvatar=''
 const artStyles=new Map()
 function artStyle(name){
   if(artStyles.has(name))return
@@ -23,8 +26,9 @@ const button=(text,action,value='',style='')=>'<button type="button" class="'+st
 const panel=(head,inside,style='')=>'<article class="panel '+style+'"><h2>'+head+'</h2>'+inside+'</article>'
 const header=(title,lead)=>'<h1>'+title+'</h1><p class="lede">'+lead+'</p>'
 const week=()=>weekStart()
-const weakCards=()=>cards().filter(card=>q().weak[card.id]?.pending)
-const dueCards=()=>cards().filter(card=>!card.due || card.due<=localDay())
+const practiceCards=()=>q().bookScope?cards().filter(card=>card.bookId===q().bookScope):cards()
+const weakCards=()=>practiceCards().filter(card=>q().weak[card.id]?.pending)
+const dueCards=()=>practiceCards().filter(card=>!card.due || card.due<=localDay() || q().weak[card.id]?.pending)
 const find=(list,key)=>list.find(row=>row.id===key)
 const allowedAvatar=a=>a.cost===0||q().characters.includes(a.id)
 const avatar=()=>find(AVATARS,q().avatar)||AVATARS[0]
@@ -89,53 +93,56 @@ function drawCurve(){
   ctx.stroke();ctx.fillStyle='#ffcd7c'
   marks.forEach((value,i)=>{ctx.beginPath();ctx.arc(x(i),y(value),3.5,0,Math.PI*2);ctx.fill()})
 }
-function hero(){
-  artStyle('pet')
-  const g=growth(profile), weekWords=weeklyCards(cards()).length
-  return '<section class="panel hero"><div class="stack"><span class="pill">复盘、听写与双向记忆</span><h1>回声群岛</h1><p>'+esc(daily())+'</p><p class="quiet-text">小汐 · '+petNames[g.level-1]+'　累计收听 '+g.minutes+' 分钟 · 双向掌握 '+g.words+' 词'+(g.next?'　下阶段 '+g.next[0]+' 分钟 / '+g.next[1]+' 词':'')+'</p><p class="quiet-text">本周新增 '+weekWords+' 词 · 星币 '+q().coins+'　'+(q().mount?'当前坐骑 '+esc(find(MOUNTS,q().mount)?.name||''):'')+'</p><div class="actions">'+(q().avatar?button('进入普通关','start','normal','primary'):'<a href="#archive">创建角色</a>')+button(q().sound?'静音':'打开音效','sound')+'<button data-action="effects">'+(q().compact?'开启动效':'低耗模式')+'</button></div></div><button class="pet" data-action="pet" data-level="'+g.level+'" style="--pet-hue:'+skin().hue+'deg" aria-label="和小汐互动"><div class="pet-picture" aria-hidden="true"></div><span>摸摸小汐</span></button></section>'
-}
 function study(){
-  const due=dueCards(), all=cards(), upcoming=Array.from({length:7},(_,i)=>all.filter(card=>i===0?!card.due||card.due<=localDay():card.due===dayOffset(i)).length)
+  const due=dueCards(), all=practiceCards(), upcoming=Array.from({length:7},(_,i)=>all.filter(card=>i===0?!card.due||card.due<=localDay():card.due===dayOffset(i)).length)
   const maximum=Math.max(1,...upcoming)
   const bars=(numbers,max,days)=>'<div class="chart" aria-hidden="true">'+numbers.map((number,i)=>'<div style="--bar:'+number/max*100+'%"><span>'+days[i]+'</span></div>').join('')+'</div>'
   const schedule=panel('未来 7 天复习量',bars(upcoming,maximum,['今天','明天','+2 天','+3 天','+4 天','+5 天','+6 天'])+'<p class="quiet-text">'+upcoming.map((number,i)=>dayOffset(i).slice(5)+' '+number+'词').join(' · ')+'</p>')
   const curve=panel('艾宾浩斯遗忘曲线','<canvas id="forgetting-curve" role="img" aria-label="从刚学到一周后，随时间下降的记忆强度示意曲线" style="width:100%;height:118px"></canvas><small style="display:flex;justify-content:space-between">'+['刚学','20 分','1 小时','9 小时','1 天','2 天','7 天'].map(x=>'<span>'+x+'</span>').join('')+'</small><p class="quiet-text">曲线示意记忆随时间下降。每次答对逐步拉长间隔，从 1 天排到 60 天。答错的词会提前回到复习队列。</p>')
   return header('复习与听写','先听，再写。中途可以重听，答完再看词义。')+'<div class="stack"><div class="grid">'+
-    panel('在线听写','<p class="quiet-text">当前生词本 '+all.length+' 词，'+due.length+' 词到期，'+weakCards().length+' 个错词待重练。</p><div class="actions">'+button('听写到期词','start','dictation','primary')+button('听写错词','start','weak')+button('听写所有词','start','all')+'</div>'+(all.length?'':'<a href="./#books">去生词本添加词条</a>')+'<small>听写使用设备里的英语语音。题目和结果保存在当前档案。</small>')+schedule+'</div><div class="grid">'+curve+panel('最近需要再练的词',weakCards().slice(0,16).map(card=>'<p><strong>'+esc(card.en)+'</strong> · '+esc(card.zh)+' <small>错 '+q().weak[card.id].count+' 次</small></p>').join('')||'<p class="quiet-text">答错的词会出现在这里。</p>')+'</div></div>'
+    panel('在线听写',scopeControl()+'<p class="quiet-text">当前范围 '+all.length+' 词，'+due.length+' 词到期，'+weakCards().length+' 个错词待重练。</p><div class="actions">'+button('听写到期词','start','dictation','primary')+button('定向复盘错词','start','weak')+button('听写所有词','start','all')+'</div>'+(all.length?'':'<a href="#words">选择一个词本</a>')+'<small>听写使用设备里的英语语音。题目和结果保存在当前档案。</small>')+schedule+'</div><div class="grid">'+curve+panel('最近需要再练的词',weakCards().slice(0,16).map(card=>'<p><strong>'+esc(card.en)+'</strong> · '+esc(card.zh)+' <small>错 '+q().weak[card.id].count+' 次</small></p>').join('')||'<p class="quiet-text">答错的词会出现在这里。</p>')+'</div></div>'
 }
+function scopeControl(){return '<div class="scopeBar"><label>练习词本<select id="scope-book"><option value="">全部生词本</option>'+profile.books.map(book=>'<option value="'+esc(book.id)+'" '+(q().bookScope===book.id?'selected':'')+'>'+esc(book.name)+'</option>').join('')+'</select></label>'+
+  (pane==='study'?'<label>每轮词数<select id="study-length">'+[5,10,20].map(n=>'<option value="'+n+'" '+((q().studyCount||10)===n?'selected':'')+'>'+n+' 词</option>').join('')+'</select></label>':'')+'</div>'}
 function lobby(){
-  artStyle('npc')
   const modes=[['normal','普通闯关','每一关检查一组词的两个方向。'],['endless','无尽远征','每波换场景和怪物。连续打过的波数计入战绩。'],['boss','每周首领','本周新增词全部双向复盘，断点续打。']]
-  return hero()+'<div class="stack">'+(q().checkpoint?'<div>'+button('继续上次战斗','resume','','primary')+'</div>':'')+'<div class="cards">'+modes.map(([key,title,line])=>'<article><h2>'+title+'</h2><p class="quiet-text">'+line+'</p>'+button('开始'+title,'start',key)+'</article>').join('')+'</div>'+
-    panel('探索地图','<div class="map">'+SCENES.map((scene,i)=>'<button data-action="scene" data-value="'+i+'" aria-pressed="'+(i===stage)+'"><strong>'+scene.name+'</strong><small>'+(i<q().unlocked?scene.detail:'待解锁 · '+scene.detail)+'</small></button>').join('')+'</div>')+
-    panel('港口营地','<div class="cards npc-cards">'+PEOPLE.map((npc,i)=>'<article><div class="npc-portrait" style="--npc-position:'+(i*50)+'% 50%" aria-hidden="true"></div><h3>'+npc.name+'</h3><small>'+npc.role+'</small>'+button('交谈','talk',npc.id)+'</article>').join('')+'</div><p class="npc-talk" id="npc-line" role="status"></p>')+'</div>'
+  return '<div class="editionHead missionHead"><div><span class="submark">ECHO FIELD / ADVENTURE</span><h1>回声群岛</h1><p class="lede">靠近营地人物交谈，穿过传送门进入实战。</p></div><div class="actions">'+(q().avatar ? (practiceCards().length?button('进入实战','start','normal','primary'):'<a class="textCta" href="#words">选择词本</a>') : '<a class="textCta" href="#archive">设定探险者</a>')+(q().checkpoint?button('继续战斗','resume'):'')+'</div></div>'+
+    worldFrame({scene:SCENES[stage],title:SCENES[stage].name,people:[...PEOPLE,{id:'portal',name:'出航传送门'}]})+
+    '<div class="worldLedger"><p id="npc-line" class="npc-talk" role="status"></p><div class="actions">'+button(q().sound?'关闭音效':'打开音效','sound')+button(q().compact?'标准性能':'低耗模式','effects')+'<a href="#pet">小汐的营地</a></div></div>'+
+    '<div class="stack">'+(!cards().length?panel('准备你的第一场战斗','<div class="actions"><a href="#words">挑选四六级等词本</a>'+button('加入 6 个入门词','starter','','primary')+'</div>'):'')+'<div class="matchDeck">'+modes.map(([key,title,line],i)=>'<article><span class="submark">0'+(i+1)+'</span><h2>'+title+'</h2><p class="quiet-text">'+line+'</p>'+button('开始'+title,'start',key)+'</article>').join('')+'</div>'+
+    panel('航路和练习范围',scopeControl()+'<div class="map">'+SCENES.map((scene,i)=>'<button data-action="scene" data-value="'+i+'" aria-pressed="'+(i===stage)+'"><strong>'+scene.name+'</strong><small>'+(i<q().unlocked?scene.detail:'待解锁 · '+scene.detail)+'</small></button>').join('')+'</div>')+'</div>'
 }
-const box=(name,note,coin,value,icon,owned,chosen=false)=>'<article>'+icon+'<h3>'+name+'</h3><small>'+esc(note)+'</small>'+button(chosen?'已装备':owned?'装备':coin+' 星币','buy',value,chosen?'quiet':'')+'</article>'
+function storeList(){
+  return {items:ITEMS,avatars:AVATARS,skins:SKINS,mounts:MOUNTS.filter(m=>m.family===mountFamily)}[shop]
+}
+function selectedStock(){
+ return find(storeList(),focusShop)||storeList()[0]
+}
+function stockState(item){
+ if(shop==='items')return {detail:item.kind+' · '+item.detail,own:false,current:false,count:q().inventory[item.id]||0}
+ if(shop==='avatars')return {detail:item.gender,own:allowedAvatar(item),current:q().avatar===item.id}
+ if(shop==='skins')return {detail:'小汐外观',own:!item.cost||q().skins.includes(item.id),current:q().skin===item.id}
+ return {detail:item.detail,own:q().mounts?.includes(item.id),current:q().mount===item.id}
+}
 function market(){
-  const tabs=[['items','道具'],['avatars','角色'],['skins','皮肤'],['mounts','坐骑']]
-  const data={
-    items:()=>ITEMS.map(item=>'<article><b>'+item.icon+'</b><h3>'+item.name+'</h3><small>'+item.kind+' · '+item.detail+'　持有 '+(q().inventory[item.id]||0)+'</small>'+button(item.cost+' 星币','buy','items:'+item.id)+'</article>').join(''),
-    avatars:()=>AVATARS.map(a=>box(a.name,a.gender,a.cost,'avatars:'+a.id,portrait(a),allowedAvatar(a),q().avatar===a.id)).join(''),
-    skins:()=>SKINS.map(s=>box(s.name,'小汐外观',s.cost,'skins:'+s.id,portrait(avatar(),s.hue),!s.cost||q().skins.includes(s.id),q().skin===s.id)).join(''),
-    mounts:()=>MOUNTS.filter(m=>m.family===mountFamily).map(m=>box(m.name,m.detail,m.cost,'mounts:'+m.id,'<b style="color:hsl('+m.hue+',70%,70%)">'+m.icon+'</b>',q().mounts?.includes(m.id),q().mount===m.id)).join('')
-  }
-  return header('星币商城','通过词汇练习获得星币，用来扩展角色、伙伴外观、坐骑和航路。')+panel('余额 '+q().coins+' 星币','<div class="actions">'+tabs.map(([key,label])=>button(label,'shop',key,shop===key?'primary':'')).join('')+'</div>'+
-    (shop==='mounts'?'<label>坐骑家族<select id="mount-family">'+MOUNTS.filter(m=>m.id.endsWith('0')).map((m,i)=>'<option value="'+i+'" '+(i===mountFamily?'selected':'')+'>'+m.name.slice(2)+'</option>').join('')+'</select></label>':'')+'<div class="cards">'+data[shop]()+'</div>')
+ const tabs=[['items','道具'],['avatars','角色'],['skins','皮肤'],['mounts','坐骑']]
+ const item=selectedStock(), selected=stockState(item)
+ const price=selected.current?'已装备':selected.own?'装备':item.cost+' 星币 · 购买'
+ return '<div class="editionHead missionHead"><div><span class="submark">ECHO FIELD / ATELIER</span><h1>航行装备室</h1><p class="lede">选中装备即可旋转预览。</p></div><span class="pill balance">星币 '+q().coins+'</span></div>'+
+  '<div class="catalogueGrid"><section class="panel catalogue"><div class="itemTabs">'+tabs.map(([tag,label])=>button(label,'shop',tag,shop===tag?'primary':'')).join('')+'</div>'+
+  (shop==='mounts'?'<label>坐骑家族<select id="mount-family">'+MOUNTS.filter(m=>m.id.endsWith('0')).map((m,i)=>'<option value="'+i+'" '+(i===mountFamily?'selected':'')+'>'+m.name.slice(2)+'</option>').join('')+'</select></label>':'')+
+  '<div class="stockList">'+storeList().map(entry=>'<button type="button" data-action="inspect" data-value="'+entry.id+'" aria-pressed="'+(entry.id===item.id)+'"><strong>'+entry.name+'</strong><small>'+ (stockState(entry).current?'已装备':stockState(entry).own?'已拥有':entry.cost+' 星币')+'</small></button>').join('')+'</div></section>'+
+  '<section class="panel displayCase">'+previewFrame()+'<div class="spread"><div><h2>'+item.name+'</h2><small>'+selected.detail+(selected.count!==undefined?' · 持有 '+selected.count:'')+'</small></div><button type="button" class="primary" data-action="buy" data-value="'+shop+':'+item.id+'" '+(selected.current||!selected.own&&q().coins<item.cost?'disabled':'')+'>'+price+'</button></div></section></div>'
 }
 function archive(){
   const a=avatar(), g=growth(profile)
   return header('航行档案','角色、进度和道具会随当前学习档案自动保存。')+
-    '<section class="panel archive">'+
+    '<section class="panel archive">'+previewFrame()+
     (q().avatar?'<div class="actions">'+portrait(a,skin().hue)+'<div><h2>'+esc(q().name||a.name)+'</h2><small>'+a.name+' · '+a.gender+' · '+(network?.publicId||'正在读取角色 ID')+'</small></div></div>':'<h2>选择初始角色</h2>')+
-    '<form id="avatar-form" class="stack"><div class="actions">'+AVATARS.filter(allowedAvatar).map(x=>'<label style="display:flex;align-items:center"><input type="radio" name="avatar" value="'+x.id+'" '+(x.id===a.id?'checked':'')+'>'+portrait(x)+' '+x.name+' · '+x.gender+'</label>').join('')+'</div>'+
+    '<form id="avatar-form" class="stack"><div class="actions">'+AVATARS.filter(allowedAvatar).map(x=>'<label style="display:flex;align-items:center"><input type="radio" name="avatar" value="'+x.id+'" '+(x.id===(draftAvatar||a.id)?'checked':'')+'>'+portrait(x)+' '+x.name+' · '+x.gender+'</label>').join('')+'</div>'+
     '<label>角色名<input name="name" maxlength="20" value="'+esc(q().name)+'" placeholder="留空使用角色原名"></label><div><button class="primary">'+(q().avatar?'保存角色':'创建角色')+'</button></div></form>'+
     '<div class="cards">'+[['战力',power()],['双向掌握',g.words],['无尽最佳',q().best+' 波'],['普通通关',q().wins],['恢复点',q().last||'尚未存档']].map(([label,value])=>'<article><small>'+label+'</small><b>'+esc(value)+'</b></article>').join('')+'</div>'+
     '<div class="actions">'+button('导出角色存档','backup')+'<label class="pill">导入角色存档<input id="restore" type="file" accept=".json,application/json" aria-label="导入角色存档"></label></div></section>'
-}
-const silhouettes=['polygon(0 75%,6% 18%,50% 59%,93% 0,100% 74%,56% 100%)','polygon(0 19%,27% 14%,43% 49%,73% 27%,100% 15%,85% 72%,57% 100%,32% 88%)','polygon(0 35%,24% 0,46% 48%,56% 48%,75% 0,100% 36%,84% 100%,16% 100%)','polygon(5% 0,39% 34%,70% 34%,95% 0,90% 100%,14% 100%)','polygon(0 45%,12% 0,30% 17%,36% 82%,62% 80%,73% 13%,93% 0,100% 82%,21% 100%)','polygon(0 76%,14% 14%,30% 10%,43% 70%,62% 28%,80% 0,100% 70%,77% 100%)','ellipse(48% 45% at 50% 60%)','polygon(0 100%,10% 3%,38% 26%,64% 10%,88% 0,100% 100%)','polygon(0 0,40% 41%,51% 12%,61% 51%,100% 0,87% 65%,55% 100%,17% 70%)','polygon(0 0,14% 0,19% 53%,40% 62%,66% 63%,80% 48%,88% 0,100% 0,94% 78%,53% 100%,6% 75%)']
-function monster(e,boss=''){
-  const p=e.mark, width=25+p*4, shape=silhouettes[e.family]
-  return '<div class="enemy" aria-hidden="true" '+(boss?'data-boss="'+boss+'"':'')+' style="--hue:'+e.hue+';--angle:'+(p-4)*4+'deg;--body:'+width+'% '+(75-width)+'% '+(36+p*5)+'% 44%;--ears:'+shape+';--base:'+silhouettes[(e.family+p)%10]+'"><span></span><em></em><i></i><b></b></div>'
 }
 const viewedMonster=game=>game.boss||ENEMIES[(game.scene*5+game.wave*11+game.total)%ENEMIES.length]
 function current(){
@@ -144,54 +151,53 @@ function current(){
   const field=game.mode==='dictation'?'dictation':x.dir
   const scene=SCENES[game.scene]
   const useChoices=game.mode!=='dictation' && (scene.rule==='choices'&&game.total%3===2 || game.boss?.style==='frost'&&game.total%4===1)
-  const useVoice=game.mode==='dictation'||x.dir==='en-zh'&&(scene.rule==='echo'||game.boss?.style==='clock')
+  const useVoice=x.dir==='dictation'||game.mode!=='dictation'&&x.dir==='en-zh'&&(scene.rule==='echo'||game.boss?.style==='clock')
   return {...x,field,useChoices,useVoice}
 }
 function options(x){
   const field=x.dir==='en-zh'?'zh':'en', target=x.card[field]
-  const others=[...new Set(cards().map(card=>card[field]).filter(value=>value!==target))].slice(0,3)
+  const others=[...new Set(practiceCards().map(card=>card[field]).filter(value=>!accepts(x.card,x.dir,value)))].slice(0,3)
   if(others.length<2)return ''
   others.splice(game.total%(others.length+1),0,target)
   return '<div class="choice-grid">'+others.map(value=>button(esc(value),'choice',value,'choice')).join('')+'</div>'
 }
 function gameView(){
-  const scene=SCENES[game.scene], monsterData=viewedMonster(game), art=game.mode!=='dictation'
-  const atlas=Math.floor(scene.id/4)
-  if(art)artStyle('atlas-'+atlas)
-  const pos=['0 0','100% 0','0 100%','100% 100%'][scene.id%4]
-  const x=current()
-  const title=game.over?'本轮结束':titles[game.mode]+(game.mode==='endless'?' · 第 '+game.wave+' 波':'')
-  let sky=art?'<section class="panel arena" style="--hue:'+scene.hue+';--atlas:var(--review-atlas-'+atlas+');--position:'+pos+'"><div class="arena-title"><strong>'+scene.name+'</strong><span class="pill">'+monsterData.name+' · '+(game.boss?.title||monsterData.trait)+'</span></div>'+
-    monster(monsterData,game.boss?.style)+'<div class="bars"><div><label for="player-life">生命 '+game.hp+(game.guard?' · 护盾 '+game.guard:'')+'</label><progress id="player-life" max="'+game.maxHp+'" value="'+game.hp+'"></progress></div><div><label for="monster-life">'+(game.boss?'首领':'本波')+'生命 '+game.pool.length+' / '+game.total+'</label><progress id="monster-life" class="enemy-health" max="'+Math.max(game.total,1)+'" value="'+game.pool.length+'"></progress></div></div></section>':''
-  if(game.over){
-    return header(title,esc(game.feedback||'练习结果已保存。'))+sky+panel('本轮记录','<p>答对 '+game.correct+' · 答错 '+game.errors+' · 剩余 '+game.pool.length+'</p><div class="actions">'+(game.mode==='endless'&&game.pass?button('进入下一波','next-wave','','primary'):'')+(game.mode==='dictation'&&game.errors?button('重练错词','start','weak','primary'):'')+button('返回','stop')+'</div>')
-  }
-  const showPrompt=x.useVoice?'听音后作答':x.dir==='en-zh'?x.card.en:x.card.zh
-  const controls=x.useChoices?options(x):''
-  let turn='<section class="panel turn"><div class="spread"><span class="pill">'+(x.dir==='dictation'?'听音写英文':x.dir==='en-zh'?'英文回忆中文':'中文回忆英文')+'</span><span>'+(game.total-game.pool.length+1)+' / '+game.total+'</span></div><div class="prompt">'+esc(showPrompt)+'</div>'+
-    (x.useVoice?button('▶ 重听','listen','','quiet'):'')+
-    (controls||'<form id="answer" class="answer"><input name="answer" aria-label="输入答案" required spellcheck="false" autocomplete="off" maxlength="220"><button class="primary">确认答案</button></form>')+
-    '<p class="feedback '+(game.ok===false?'bad':'good')+'" id="feedback" role="status">'+esc(game.feedback||'')+'</p>'+
-    '<div class="actions">'+button('看答案','reveal')+button(game.mode==='dictation'?'结束听写':'存档并返回','stop')+'</div></section>'
-  const belt=art?'<div class="toolbelt" aria-label="战斗道具">'+ITEMS.filter(i=>i.id!=='compass').map(item=>button(item.icon+' '+item.name+' · '+(q().inventory[item.id]||0),'use',item.id)).join('')+'</div>':''
-  return header(title,game.boss?game.boss.rule:'')+'<div class="stack">'+sky+turn+belt+'</div>'
+ const here=SCENES[game.scene], enemy=viewedMonster(game), art=game.mode!=='dictation'
+ const x=current(), title=game.over?'战斗结算':titles[game.mode]+(game.mode==='endless'?' · 第 '+game.wave+' 波':'')
+ const hp='<div class="bars combatHud"><div><label for="player-life">'+esc(q().name||avatar().name)+' · '+game.hp+' / '+game.maxHp+(game.guard?' · 护盾 '+game.guard:'')+'</label><progress id="player-life" max="'+game.maxHp+'" value="'+game.hp+'"></progress></div><div><label for="monster-life">'+esc(enemy.name)+' · '+game.pool.length+' / '+game.total+'</label><progress id="monster-life" class="enemy-health" max="'+Math.max(game.total,1)+'" value="'+game.pool.length+'"></progress></div></div>'
+ const sky=art?'<div class="battleViewport">'+worldFrame({scene:here,title:enemy.name,battle:true})+hp+'</div>':''
+ if(game.over)return header(title,esc(game.feedback||'练习结果已保存。'))+sky+panel('本轮记录','<p>答对 '+game.correct+' · 答错 '+game.errors+' · 剩余 '+game.pool.length+'</p><div class="actions">'+(game.mode==='endless'&&game.pass?button('进入下一波','next-wave','','primary'):'')+(game.mode==='dictation'&&game.errors?button('重练错词','start','weak','primary'):'')+button('返回','stop')+'</div>')
+ const showPrompt=x.useVoice?'听音后作答':x.dir==='en-zh'?x.card.en:x.card.zh
+ const input=x.useChoices?options(x):''
+ const context=x.dir==='en-zh'&&x.card.example?'<p class="contextLine" lang="en">'+esc(x.card.example)+'</p>':''
+ const turn='<section class="panel turn battlePrompt"><div class="spread"><span class="pill">'+(x.dir==='dictation'?'听音写英文':x.dir==='en-zh'?'英文回忆中文':'中文回忆英文')+'</span><span>'+(game.total-game.pool.length+1)+' / '+game.total+'</span></div>'+
+   (game.pending||game.incoming?'<div class="prompt">'+(game.pending?'蓄势完成':'敌人反击')+'</div><small>'+(game.pending?'用 Q 旋斩，或用 E 施放远程潮汐术。':'移出红色区域，或用空格闪避。')+'</small>':
+   '<div class="prompt">'+esc(showPrompt)+'</div>'+context+(x.useVoice?button('播放英文','listen','','quiet'):'')+
+   (input||'<form id="answer" class="answer"><input name="answer" aria-label="输入答案" required spellcheck="false" autocomplete="off" maxlength="220"><button class="primary">确认答案</button></form>'))+
+   '<p class="feedback '+(game.ok===false?'bad':'good')+'" id="feedback" role="status">'+esc(game.feedback||'')+'</p>'+
+   '<div class="actions">'+(!game.pending&&!game.incoming?button('看答案','reveal'):'')+(game.lastWrong?button('确认本次译法','accept-alias'):'')+
+   (game.mode==='dictation'||!game.incoming?button(game.mode==='dictation'?'结束练习':'存档并返回','stop'):'')+'</div></section>'
+ const belt=art?'<details class="panel inventory"><summary>战斗道具</summary><div class="toolbelt">'+ITEMS.filter(i=>i.id!=='compass').map(item=>button(item.name+' · '+(q().inventory[item.id]||0),'use',item.id)).join('')+'</div></details>':''
+ return '<div class="battleTop"><span class="submark">ECHO FIELD / COMBAT</span><h1>'+title+'</h1></div>'+(game.boss?'<p class="lede">'+esc(game.boss.rule)+'</p>':'')+'<div class="encounterGrid">'+sky+turn+'</div>'+belt
 }
 function start(mode,wave=1,carry=0) {
   profile=readProfile(id)
-  const exercise=['dictation','weak','all'].includes(mode)
+  const exercise=['dictation','weak','all','daily'].includes(mode)
   if(!exercise && !q().avatar){location.hash='archive';notice('请先选择初始角色。');return}
-  const all=cards()
+  const all=practiceCards()
   const source={
-    dictation:()=>dueCards(), weak:()=>weakCards(), all:()=>all,
+    dictation:()=>dueCards(), weak:()=>weakCards(), all:()=>orderCards(all,q().weak),
+    daily:()=>{const plan=q().plan;const known=cards();return (plan?.today?.entries||[]).map(([en,zh])=>known.find(card=>card.bookId==='source:'+plan.book&&card.en===en&&card.zh===zh)).filter(Boolean)},
     normal:()=>orderCards(all,q().weak).slice((stage*7)%Math.max(all.length,1),(stage*7)%Math.max(all.length,1)+8),
     endless:()=>orderCards(all,q().weak).sort((a,b)=>((a.en.charCodeAt(0)+wave*11)%51)-((b.en.charCodeAt(0)+wave*11)%51)).slice(0,Math.min(wave+6,14)),
-    boss:()=>weeklyCards(all)
+    boss:()=>weeklyCards(cards())
   }[mode]||(()=>[])
-  const list=source()
+  const list=exercise&&mode!=='daily'?source().slice(0,q().studyCount||10):source()
   if(!list.length){notice(mode==='boss'?'本周还没有新增词条。新收藏的词会进入下一场首领战。':'当前范围没有可练习的词。请确认生词本里有英文和中文义项。');return}
   const set=exercise?'dictation':mode
   const boss=set==='boss'?BOSSES[weekIndex()%BOSSES.length]:null
-  const queue=questions(list,set,wave)
+  const queue=mode==='weak'?list.flatMap(card=>[...new Set(q().weak[card.id].dirs||[q().weak[card.id].dir])]
+    .filter(dir=>['en-zh','zh-en','dictation'].includes(dir)).map(dir=>({card,dir,key:card.id+':'+dir}))):questions(list,set,wave)
   const known=q().weekly[week()]||[]
   const pool=boss?queue.filter(x=>!known.includes(x.key)):queue
   const mount=find(MOUNTS,q().mount), bonus=mount?.family%5
@@ -204,12 +210,19 @@ function start(mode,wave=1,carry=0) {
   checkpoint()
   if(current()?.useVoice && exercise) voice(current().card.en)
 }
-function playAnswer(value, reveal=false) {
-  if(!game || game.over || !value?.trim())return
+function playAnswer(value, reveal=false, impact=null) {
+  if(!game || game.over || !value?.trim() || !impact && (game.pending || game.incoming))return
   const x=current(), ok=!reveal&&accepts(x.card,x.dir,value), was=game.encountered.has(x.key)
+  if(game.mode!=='dictation'&&!impact){
+    if(ok){game.pending=value;game.feedback='词义命中，选择招式完成进攻。';checkpoint();render();out.querySelector('[data-action="attack"]')?.focus({preventScroll:true});return}
+    const round=game
+    const reaction=evaded=>{if(game===round){delete round.incoming;playAnswer(value,reveal,{evaded})}}
+    if(stageDirector.live?.counter(reaction)){game.incoming={value,reveal};game.feedback='注意脚下预警。';render();return}
+  }
   let critical=false
   game.encountered.add(x.key)
   game.ok=ok
+  game.lastWrong=!ok&&!reveal&&x.dir==='en-zh'&&/[\u3400-\u9fff]/.test(value)?{id:x.card.id,value:value.trim().slice(0,90)}:null
   save((state,data)=>{
     gradeWord(data,x,ok,was)
     if(ok && game.mode==='boss') state.weekly[week()]=[...new Set([...(state.weekly[week()]||[]),x.key])]
@@ -233,7 +246,8 @@ function playAnswer(value, reveal=false) {
     game.feedback='记入错词。参考答案 '+(x.dir==='en-zh'?x.card.zh:x.card.en)
     if(game.mode!=='dictation'){
       game.pool.push(x)
-      if(game.guard){game.guard--;game.feedback+=' 护盾挡住反击。'}
+      if(impact?.evaded)game.feedback+=' 已闪避反击。'
+      else if(game.guard){game.guard--;game.feedback+=' 护盾挡住反击。'}
       else game.hp=Math.max(0,game.hp-((game.boss?.style==='ember'||game.armor>0||viewedMonster(game).trait==='反击')?2:1))
     }
   }
@@ -253,10 +267,37 @@ function playAnswer(value, reveal=false) {
   render()
   if(!game.over){out.querySelector('.enemy')?.classList.add(critical?'critical':ok?'hit':'');out.querySelector('#answer input')?.focus({preventScroll:true})}
 }
+function doAttack(skill){
+  const round=game
+  if(!round||round.over||round.mode==='dictation')return
+  if(round.incoming){notice('先避开反击。');return}
+  if(!round.pending){notice('先作答，蓄势后可用旋斩或潮汐术。');return}
+  if(round.attacking)return
+  const finish=()=>{if(game===round&&round.pending){const reply=round.pending;delete round.pending;delete round.attacking;playAnswer(reply,false,{skill})}}
+  const view=stageDirector.live
+  if(!view){finish();return}
+  const outcome=view.action(skill,finish)
+  if(outcome==='range'){notice('旋斩距离不足。向前靠近目标，或使用潮汐术。');return}
+  if(outcome==='playing'){round.attacking=true;notice(skill==='sweep'?'旋斩发动':'潮汐术发动')}
+}
+function evade(){if(game?.mode!=='dictation'&&stageDirector.live?.evade())sound('coin')}
+function acceptAlias(){
+ const wrong=game?.lastWrong
+ if(!wrong||!confirm('将「'+wrong.value+'」记为这个义项的另一种正确译法？'))return
+ save((state,data)=>{
+  const item=data.books.flatMap(book=>book.items).find(row=>row.id===wrong.id)
+  if(!item)return
+  item.reviewAliases=[...new Set([...(item.reviewAliases||[]),wrong.value])]
+  const pending=state.weak[wrong.id]
+  if(pending){pending.dirs=(pending.dirs||[pending.dir]).filter(dir=>dir!=='en-zh');pending.pending=pending.dirs.length>0}
+ })
+ for(const entry of game.pool)if(entry.card.id===wrong.id)entry.card.reviewAliases=[...new Set([...(entry.card.reviewAliases||[]),wrong.value])]
+ game.lastWrong=null;game.feedback='已保存你的译法，从本轮开始生效。';render()
+}
 function checkpoint(){
   if(!game||game.mode==='dictation')return
   save(state=>{
-    state.checkpoint=game.over?null:{...game,boss:undefined,week:week(),encountered:[...game.encountered],
+    state.checkpoint=game.over?null:{...game,boss:undefined,pending:Boolean(game.pending),incoming:undefined,attacking:undefined,lastWrong:undefined,week:week(),encountered:[...game.encountered],
       pool:game.pool.map(({card,dir})=>({id:card.id,dir}))}
   })
 }
@@ -274,12 +315,14 @@ function resumeBattle(){
   numbers.total=Math.max(numbers.total,pool.length);numbers.wave=Math.max(numbers.wave,1);numbers.maxHp=Math.max(numbers.maxHp,1);numbers.hp=Math.min(numbers.maxHp,Math.max(numbers.hp,1))
   game={...numbers,mode:stored.mode,scene:stored.scene,pool,encountered:new Set(Array.isArray(stored.encountered)?stored.encountered:[]),
     boss:stored.mode==='boss'?BOSSES[weekIndex()%BOSSES.length]:null,feedback:'已从存档继续。',ok:true}
+  if(stored.pending===true){game.pending=pool[0].dir==='en-zh'?pool[0].card.zh:pool[0].card.en;game.feedback='已恢复蓄势，可以继续出招。'}
   render()
 }
 
 function useItem(key) {
   const item=find(ITEMS,key), x=current()
   if(!item||!game||game.over||!x)return
+  if(key==='blink'&&(game.pending||game.incoming||game.attacking)){notice('招式结算后才能换题。');return}
   if(['tonic','elixir'].includes(key)&&game.hp===game.maxHp){notice('生命是满的。');return}
   if(key==='blink'&&game.pool.length<2){notice('只剩最后一题。');return}
   const free=key==='hint'&&game.freeHint>0
@@ -363,21 +406,113 @@ async function restore(file){
   render();notice('角色存档已经恢复。')
 }
 function rankHtml(){
-  return header('战绩排行','使用固定角色 ID 发布战绩，榜上显示头像、战力与无尽进度。')+
-    panel('我的战力 '+power(),'<p>ID <strong>'+esc(network?.publicId||'正在读取')+'</strong></p>'+
-      '<div class="actions">'+button('刷新排行榜','rank')+button('发布我的战绩','publish-rank','','primary')+'</div>'+
-      (rank?.length?'<div class="table"><table class="rank"><thead><tr><th>名次</th><th>角色 / ID</th><th>战力</th><th>无尽</th><th>通关</th></tr></thead><tbody>'+rank.map((row,i)=>'<tr><td>'+ (i+1)+'</td><td>'+portrait(find(AVATARS,row.avatar)||AVATARS[0],find(SKINS,row.skin)?.hue||0)+' '+esc(row.id)+'</td><td>'+row.power+'</td><td>'+row.best+' 波</td><td>'+row.wins+'</td></tr>').join('')+'</tbody></table></div>':
-      '<p class="quiet-text">'+esc(networkError||(rank?'还没有公开战绩。':'正在读取公开战绩。'))+'</p>'))
+ const list=rank||[], leaders=list.slice(0,3)
+ const cardsHtml=leaders.length?leaders.map((row,i)=>'<button class="leader leader-'+i+'" type="button" data-action="rank-focus" data-value="'+esc(row.id)+'" aria-pressed="'+(row.id===(rankFocus||leaders[0]?.id))+'"><span class="placeMark">0'+(i+1)+'</span><span class="leaderId">'+esc(row.id)+'</span><strong>'+row.power.toLocaleString()+'</strong><small>战力 · '+row.best+' 波</small></button>').join(''):'<p class="quiet-text">'+esc(networkError||(rank?'还没有公开成绩。':'正在读取公开成绩。'))+'</p>'
+ const rows=list.slice(3).map((row,i)=>'<button type="button" class="rankRow" data-action="rank-focus" data-value="'+esc(row.id)+'"><span>'+ (i+4)+'</span><strong>'+esc(row.id)+'</strong><span>'+row.power.toLocaleString()+'</span><small>第 '+row.best+' 波</small></button>').join('')
+ return '<div class="editionHead missionHead"><div><span class="submark">ECHO FIELD / HALL OF RECORDS</span><h1>航行荣誉殿</h1><p class="lede">公开提交的本机战绩。</p></div><button data-action="rank">刷新战绩</button></div>'+
+  '<div class="rankGrid"><section class="panel rankStage">'+previewFrame()+'<div class="crowns">'+cardsHtml+'</div></section>'+
+  '<aside class="panel personalRank"><span class="submark">我的航行档案</span><h2>'+esc(q().name||avatar().name)+'</h2><span class="scoreBig">'+power().toLocaleString()+'</span><small>综合战力</small><p>ID '+esc(network?.publicId||'正在读取')+'</p><p>最快远征 '+q().best+' 波 · 普通通关 '+q().wins+'</p>'+button('发布我的战绩','publish-rank','','primary')+'</aside></div>'+
+  (rows?'<section class="panel rankRows"><h2>冒险者战绩</h2>'+rows+'</section>':'')
+}
+function petRoom(){
+ const pet=q().pet||{}, asleep=pet.action==='sleep'&&pet.until>Date.now(), g=growth(profile)
+ return '<div class="editionHead"><span class="submark">ECHO FIELD / COMPANION</span><h1>小汐的营地</h1><p class="lede">'+esc(daily())+'</p></div>'+
+  '<div class="catalogueGrid"><section class="panel displayCase">'+previewFrame('pet')+'</section><aside class="panel petCare"><h2>'+petNames[g.level-1]+' · 小汐</h2><div class="careState" aria-live="polite">'+(asleep?'睡着了，醒来大约在 '+new Date(pet.until).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'}):'目前清醒')+'</div>'+
+  '<p>亲近 '+(pet.bond||0)+' · 累计收听 '+g.minutes+' 分钟 · 双向掌握 '+g.words+' 词</p>'+petActions(pet)+'</aside></div>'
+}
+function animal(action){
+ if(!['pet','feed','play','groom','sleep','wake'].includes(action))return
+ const now=Date.now(), previous=q().pet||{}
+ if(previous.action==='sleep'&&previous.until>now&&action!=='wake'){notice('小汐正在睡觉。');return}
+ if(now-(previous.at||0)<950&&action!=='wake')return
+ save(state=>{state.pet={...previous,action,at:now,until:action==='sleep'?now+20*60000:0,bond:(previous.bond||0)+(action==='sleep'||action==='wake'?0:1)}})
+ render()
+ notice({pet:'小汐摇了摇尾巴。',feed:'小汐吃掉了海盐饼。',play:'小汐跳起来接球。',groom:'小汐眯起眼，靠了过来。',sleep:'小汐蜷成一团睡着了。',wake:'小汐伸了个懒腰。'}[action])
+}
+function attachWorld(){
+ const holder=out.querySelector('[data-scene]')
+ if(!holder){stageDirector.mount(null);return}
+ const base={avatar:avatar(),skin:skin(),compact:Boolean(q().compact),onInteract:arrive,onPosition:updateHud,
+   onFailure:()=>{
+    if(!game)return
+    if(game.incoming){const cue=game.incoming;delete game.incoming;playAnswer(cue.value,cue.reveal,{evaded:false})}
+    else if(game.attacking){delete game.attacking;doAttack('cast')}
+   }}
+ if(pane==='quest'){
+  const active=game?.mode!=='dictation'&&game
+  const map=SCENES[active?game.scene:stage], enemy=active?viewedMonster(game):null
+  stageDirector.mount(holder,{...base,kind:active?'battle':'world',key:[active?'battle':'world',map.id,active?game.wave:0,enemy?.name,avatar().id].join('|'),map,enemy,boss:game?.boss?.style})
+ }else if(pane==='pet'){
+  stageDirector.mount(holder,{...base,kind:'pet',key:'pet:'+skin().id,pet:q().pet,subject:{skin:skin()}})
+ }else{
+  let item,type='avatar',accent=skin()
+  if(pane==='shop'){
+   item=selectedStock();type={items:'item',avatars:'avatar',skins:'skin',mounts:'mount'}[shop]
+  }else if(pane==='rank'){
+   const row=rank?.find(entry=>entry.id===rankFocus)||rank?.[0]
+   item=find(AVATARS,row?.avatar)||avatar();accent=find(SKINS,row?.skin)||accent
+  }else item=find(AVATARS,draftAvatar)||avatar()
+  stageDirector.mount(holder,{...base,kind:'preview',key:[pane,type,item.id,accent?.id].join('|'),subject:{type,data:item,skin:accent}})
+ }
+}
+function updateHud(x,z,distance,near){
+ const range=out.querySelector('[data-range]')
+ if(range)range.textContent='锁定距离 '+distance.toFixed(1)+' m'
+ const dot=out.querySelector('[data-map-player]')
+ if(dot){dot.style.left=(50+x*3.6)+'%';dot.style.top=(53+z*3.6)+'%'}
+ const button=out.querySelector('[data-action="interact"]')
+ if(button && button.dataset.near!==(near||'')){
+  button.dataset.near=near||''
+  button.textContent=near?'互动 · F':'靠近 NPC 后按 F'
+ }
+}
+function arrive(location){
+ if(location==='portal'){start('normal');return}
+ talk(location)
+}
+function approach(location){
+ if(stageDirector.live)stageDirector.live.approach(location)
+ else arrive(location)
+}
+function beginShelf(){
+ if(shelf){shelf.open();return}
+ import('./review-books.js?v=2.1.0').then(({createShelf})=>{
+  shelf=createShelf({write:addWords,notice,render:()=>{if(pane==='words')render()}})
+  return shelf.open()
+ }).catch(error=>notice(error.message||'词本暂时无法载入。'))
+}
+function beginPlan(){
+ if(planner){planner.open();return}
+ import('./review-plan.js?v=2.1.0').then(({createPlanner})=>{
+  planner=createPlanner({save,current:q,addWords,notice,practice:()=>start('daily'),render:()=>{if(pane==='plan')render()}})
+  return planner.open()
+ }).catch(error=>notice(error.message||'学习计划暂时无法载入。'))
+}
+function addWords(book,label,words,day=localDay()){
+ let count=0
+ save((state,data)=>{
+  const id='source:'+book
+  let list=data.books.find(x=>x.id===id)
+  if(!list){list={id,name:label,items:[]};data.books.push(list)}
+  for(const [en,zh] of words){
+   if(list.items.some(item=>item.en===en&&item.zh===zh))continue
+   list.items.push({id:crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),en,zh,example:'',due:day,added:day,reviews:0,speak:0,dictate:0,interval:0})
+   count++
+  }
+  state.bookScope=id
+ })
+ return count
 }
 function render(){
   const next=(location.hash.slice(1)||'study')
-  pane=['study','quest','shop','archive','team','rank'].includes(next)?next:'study'
+  pane=['study','quest','shop','archive','team','rank','pet','words','plan'].includes(next)?next:'study'
   if(game && ![game.mode==='dictation'?'study':'quest'].includes(pane))game=null
   document.documentElement.classList.toggle('compact',Boolean(q().compact))
   document.querySelectorAll('[data-pane]').forEach(a=>a.setAttribute('aria-current',a.dataset.pane===pane?'page':'false'))
-  const views={study,quest:lobby,shop:market,archive,rank:rankHtml,team:()=>team?.html()||header('邀请组队','正在准备邀请和语音服务。')}
+  const views={study,quest:lobby,shop:market,archive,rank:rankHtml,pet:petRoom,words:()=>shelf?.html()||header('词本航图','正在载入词本。'),plan:()=>planner?.html()||header('词汇学习计划','正在载入可用词本。'),team:()=>team?.html()||header('邀请组队','正在准备邀请和语音服务。')}
   out.innerHTML=game?gameView():views[pane]()
   drawCurve()
+  attachWorld()
 }
 async function getNetwork() {
   if(network)return network
@@ -387,8 +522,8 @@ async function getNetwork() {
 }
 async function getTeam(){
   if(!team){
-    const api=await getNetwork(), {createTeam}=await import('./review-team.js?v=2.0.0')
-    team=createTeam(api,{cards,notice,voice,artStyle,render:()=>{if(pane==='team')render()}})
+    const api=await getNetwork(), {createTeam}=await import('./review-team.js?v=2.1.0')
+    team=createTeam(api,{cards:practiceCards,notice,voice,artStyle,render:()=>{if(pane==='team')render()}})
   }
   team.resume()
 }
@@ -409,6 +544,8 @@ async function rankings(publish=false){
 function changed(){
   profile=readProfile(id);notice('');render()
   if(pane==='rank')rankings()
+  if(pane==='words')beginShelf()
+  if(pane==='plan')beginPlan()
   if(pane==='team')getTeam().then(()=>{if(pane==='team')render()}).catch(error=>notice(error.message))
   else team?.pause()
   if(pane==='archive')getNetwork().then(()=>{if(pane==='archive')render()}).catch(()=>{})
@@ -424,31 +561,64 @@ out.addEventListener('click',event=>{
     start:()=>start(value),stop:()=>{checkpoint();game=null;render()},resume:resumeBattle,listen:()=>{const x=current();if(x&&!voice(x.card.en))notice('系统英语语音不可用。')},
     reveal:()=>playAnswer('查看答案',true),
     choice:()=>playAnswer(value),'next-wave':()=>start('endless',game.wave+1),use:()=>useItem(value),
-    pet:()=>{control.classList.remove('cheer');requestAnimationFrame(()=>control.classList.add('cheer'));notice(['小汐朝你摇摇尾巴。','小汐蹭了蹭你的手。','小汐把海玻璃放到了口袋里。'][sequence++%3])},
+    animal:()=>animal(value),attack:()=>doAttack(value),evade,'reset-view':()=>stageDirector.live?.resetView(),
+    approach:()=>approach(value),interact:()=>{const name=stageDirector.live?.near();if(name)arrive(name);else notice('靠近地图上的 NPC 后再互动。')},
+    inspect:()=>{focusShop=value;render()},'accept-alias':acceptAlias,
+    starter:()=>{addWords('starter','冒险入门',[['bank','河岸'],['apple','苹果'],['improve','改善；提高'],['careful','小心的；谨慎的'],['river','河流'],['remember','记得']]);render();notice('已选入门词本。')},
     scene:()=>{const picked=Number(value);if(picked>=q().unlocked){notice('打通上一站或在商城购买航路罗盘。');return}stage=picked;render();notice('已选择 '+SCENES[stage].name)},
-    talk:()=>talk(value),shop:()=>{shop=value;render()},buy:()=>buy(value),backup,
+    talk:()=>talk(value),shop:()=>{shop=value;focusShop='';render()},buy:()=>buy(value),backup,
     sound:()=>{save(state=>state.sound=!state.sound);render()},effects:()=>{save(state=>state.compact=!state.compact);render()},
-    rank:()=>rankings(),'publish-rank':()=>rankings(true)
+    rank:()=>rankings(),'publish-rank':()=>rankings(true),'rank-focus':()=>{rankFocus=value;render()}
   }
   if(action?.startsWith('team-'))team?.act(action.slice(5),value)
+  else if(action?.startsWith('shelf-'))shelf?.action(action.slice(6),value)
+  else if(action?.startsWith('plan-'))planner?.act(action.slice(5),value)
   else actions[action]?.()
 })
 out.addEventListener('submit',event=>{
   event.preventDefault()
   const form=event.target, data=new FormData(form)
   if(form.id==='answer')playAnswer(data.get('answer'))
+  if(form.id==='shelf-search')shelf?.filter(data.get('query'))
+  if(form.id==='plan-build')planner?.submit(data)
   if(form.id==='avatar-form'){
     const selected=find(AVATARS,data.get('avatar'))
     if(!selected||!allowedAvatar(selected))return
     save(state=>{state.avatar=selected.id;state.name=data.get('name').trim().slice(0,20)||selected.name})
+    draftAvatar=''
     render();notice('角色档案已保存。')
   }
   if(form.id.startsWith('team-'))team?.submit(form.id.slice(5),data)
 })
 out.addEventListener('change',event=>{
-  if(event.target.id==='mount-family'){mountFamily=Number(event.target.value);render()}
+  if(event.target.id==='mount-family'){mountFamily=Number(event.target.value);focusShop='';render()}
+  if(event.target.id==='scope-book'){save(state=>state.bookScope=event.target.value);render()}
+  if(event.target.id==='study-length'){save(state=>state.studyCount=Number(event.target.value));render()}
+  if(event.target.name==='avatar'){draftAvatar=event.target.value;attachWorld()}
   if(event.target.id==='restore')restore(event.target.files[0]).catch(error=>notice(error.message))
 })
+const heldPointers=new Map()
+out.addEventListener('pointerdown',event=>{
+ const pad=event.target.closest('[data-move]'), view=stageDirector.live
+ if(!pad||!view)return
+ event.preventDefault();const tag=pad.dataset.move
+ view.move(tag,true);heldPointers.set(event.pointerId,[view,tag])
+ try{pad.setPointerCapture(event.pointerId)}catch{}
+})
+for(const name of ['pointerup','pointercancel'])window.addEventListener(name,event=>{
+ const held=heldPointers.get(event.pointerId)
+ if(held){held[0].move(held[1],false);heldPointers.delete(event.pointerId)}
+})
+window.addEventListener('keydown',event=>{
+ if(pane!=='quest'||event.altKey||event.ctrlKey||event.metaKey||['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName))return
+ const key=event.key.toLowerCase(), view=stageDirector.live, direction=view?.key(key)
+ if(direction){event.preventDefault();view.move(direction,true);return}
+ if(event.repeat)return
+ if(['q','e',' '].includes(key)&&game){event.preventDefault();if(key===' ')evade();else doAttack(key==='q'?'sweep':'cast')}
+ if(key==='f'&&!game){event.preventDefault();const near=view?.near();if(near)arrive(near)}
+})
+window.addEventListener('keyup',event=>{const view=stageDirector.live, direction=view?.key(event.key.toLowerCase());if(direction)view.move(direction,false)})
+window.addEventListener('blur',()=>{for(const tag of ['up','down','left','right'])stageDirector.live?.move(tag,false)})
 changed()
 getNetwork().catch(()=>{$('online').textContent='在线人数暂不可用'})
 

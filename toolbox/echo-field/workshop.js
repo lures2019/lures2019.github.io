@@ -1,12 +1,13 @@
 import {escape as esc} from './core.js?v=1.5.0'
-import {parseWords,prepareVocabulary} from './workshop-words.js?v=1.7.1'
-import {printableVocabulary} from './workshop-pdf.js'
+import {parseWords,prepareVocabulary} from './workshop-words.js?v=2.1.0'
+import {printableVocabulary} from './workshop-pdf.js?v=2.1.0'
 import {verifyPublisher,publishingAllowed,works,workLink,publishWork} from './workshop-gallery.js'
 
 const $=id=>document.getElementById(id)
 let active='words', rows=[], image, imageUrl, outputUrl
 let activeOcr, tts, speechId=0, transferringExport=false
 let gallery=[], pendingExports=[]
+let dailyPacket=false
 const jobs=new Map()
 const status=text=>{$('workshop-status').textContent=text}
 
@@ -32,7 +33,8 @@ function previewWords() {
     '<label>释义<input data-row="'+index+'" data-field="meaning" maxlength="80" value="'+esc(row.meaning)+'"></label>'+
     '<label>例句<input data-row="'+index+'" data-field="sentence" maxlength="180" value="'+esc(row.sentence)+'" placeholder="此义项待补例句"></label>'+
     '<label>例句译文<input data-row="'+index+'" data-field="translation" maxlength="120" value="'+esc(row.translation)+'"></label>'+
-    (row.difficult?'<p class="help">难词 '+esc(row.difficult)+'</p>':'')+'</article>').join('')
+    (row.difficult?'<p class="help">难词 '+esc(row.difficult)+'</p>':'')+
+    (row.credit?'<p class="help">'+esc(row.credit)+'</p>':'')+'</article>').join('')
   $('word-count').textContent=rows.length+' 词'
   $('export-pdf').disabled=$('export-dictation').disabled=!rows.length
   $('save-review-words').disabled=!rows.length
@@ -41,6 +43,7 @@ function previewWords() {
 }
 
 $('make-words').onclick=()=>working($('make-words'),'正在匹配音标和例句…',async()=>{
+  dailyPacket=false
   const input=parseWords($('source-words').value)
   if(!input.length)throw new Error('请先填写至少一个单词。')
   rows=await prepareVocabulary(input)
@@ -112,7 +115,7 @@ async function download(blob,filename,type,label,category) {
 $('export-pdf').onclick=()=>working($('export-pdf'),'正在排版 A4 讲义…',async()=>{
   const title=$('sheet-title').value.trim() || '英语词汇听写'
   await document.fonts?.ready
-  await download(await printableVocabulary(title,rows),title+'.pdf','pdf','A4 讲义','words')
+  await download(await printableVocabulary(title,rows,undefined,{practice:dailyPacket}),title+'.pdf','pdf','A4 讲义','words')
   status('A4 PDF 已生成。')
 })
 
@@ -174,7 +177,7 @@ function browserVoice(text,lang,speed) {
 }
 
 async function speech(text,lang,speed) {
-  if(location.hostname==='127.0.0.1'){
+  if(['127.0.0.1','localhost'].includes(location.hostname)){
     const response=await fetch('./workshop-voice',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({text,lang,speed})})
     if(response.ok){
@@ -212,7 +215,8 @@ $('export-dictation').onclick=()=>working($('export-dictation'),'正在准备英
     const zh=await speech(row.meaning,'zh',1)
     parts.push(en,gap,en,gap,en,gap,zh,gap+1)
   }
-  await download(wave(parts),'词汇听写.wav','wav','听写音频','words')
+  const title=dailyPacket?$('sheet-title').value.trim()+' · 听写':'词汇听写'
+  await download(wave(parts),title+'.wav','wav','听写音频','words')
   status('听写音频已生成，每个英文词三遍，中文一遍。')
 })
 
@@ -281,3 +285,21 @@ $('publish-current').onclick=()=>working($('publish-current'),'正在发布到 G
   status('发布成功。访客现在可以在公开作品里查看。')
   await refreshGallery()
 })
+async function loadDaily(){
+ const action=new URL(location.href).searchParams.get('daily')
+ if(!['preview','pdf','wav'].includes(action))return
+ let packet
+ try{packet=JSON.parse(sessionStorage.getItem('echo-field.daily-export.v1')||'null')}catch{}
+ if(!packet||!Array.isArray(packet.entries)||!packet.entries.length)return
+ $('sheet-title').value=packet.title
+ $('source-words').value=packet.entries.map(([en,zh])=>en+' | '+zh).join('\n')
+ $('daily-return').hidden=false
+ await working($('make-words'),'正在匹配当天的音标与例句…',async()=>{
+  rows=await prepareVocabulary(packet.entries.map(([word,meaning])=>({word,meaning})))
+  dailyPacket=true
+  previewWords()
+  if(action==='pdf')await $('export-pdf').onclick()
+  if(action==='wav')await $('export-dictation').onclick()
+ })
+}
+loadDaily().catch(error=>status(error.message||'每日词表无法载入。'))
