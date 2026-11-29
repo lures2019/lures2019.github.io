@@ -1,5 +1,5 @@
 import {escape as e, normalized as norm, clock, localDay, dayOffset, parseTimed, pairTimed, wordTokens, wordFeedback} from './core.js?v=1.5.0'
-import {boards,sections,libraryView} from './exam-ui.js?v=1.6.0'
+import {boards,sections,libraryView} from './exam-ui.js?v=1.7.0'
 import {matchExamFiles, examMetadata, readExamSubtitles} from './exam-import.js?v=1.5.0'
 import {highlightedVocabulary, transcriptHtml, transcriptText} from './transcript-export.js?v=1.5.0'
 import {mobileStudy, ownerAccess, studyAccess, forgetStudyKey, verifyDesktop, privateCatalog, unlockPrivate, newStudyKey, privateAudio, privateCaptions, syncLibrary} from './private-library.js?v=1.6.0'
@@ -865,6 +865,7 @@ document.addEventListener('keydown',event=>{
 async function init() {
   $('search-icon').innerHTML=icon('search')
   if(native){$('apk-link').hidden=true;document.querySelector('.side-foot a:last-child').href='https://lures2019.github.io/toolbox/'}
+  if(!native && location.hostname==='lures2019.github.io')$('apk-link').href='https://treehouse-vault.vault-cloud.workers.dev/api/echo/android.apk'
   const recorded=json('data/listening-clips.json')
   const imports=materialTransaction('readonly',store=>store.getAll())
   const extra=Promise.allSettled([recorded,imports])
@@ -1373,4 +1374,3 @@ async function exportTranscript(form, data, format) {
 
 setInterval(maybeRemind,30000)
 init()
-
