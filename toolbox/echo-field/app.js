@@ -2,7 +2,7 @@ import {escape as e, normalized as norm, clock, localDay, dayOffset, parseTimed,
 import {boards,sections,libraryView} from './exam-ui.js?v=1.7.0'
 import {matchExamFiles, examMetadata, readExamSubtitles} from './exam-import.js?v=1.5.0'
 import {highlightedVocabulary, transcriptHtml, transcriptText} from './transcript-export.js?v=1.5.0'
-import {mobileStudy, ownerAccess, studyAccess, forgetStudyKey, verifyDesktop, privateCatalog, unlockPrivate, newStudyKey, privateAudio, privateCaptions, syncLibrary} from './private-library.js?v=1.7.2'
+import {mobileStudy, ownerAccess, studyAccess, forgetStudyKey, verifyDesktop, privateCatalog, unlockPrivate, newStudyKey, privateAudio, privateCaptions, syncLibrary, savePrivateReview} from './private-library.js?v=2.0.0'
 
 const $ = id => document.getElementById(id)
 const page = $('page'), audio = $('audio'), modal = $('modal')
@@ -170,7 +170,7 @@ function detail(item) {
   return '<div class="detail-head">' + art(item.cat) + '<div><h1 class="page-title">' + e(item.zh || item.title) + '</h1><div class="detail-meta"><span>' + e(item.zh ? item.title : grade(item)) + '</span><span class="tag">' + e(grade(item)) + '</span>' + (item.date ? '<time>' + e(item.date) + '</time>' : '') + '</div></div></div>' +
     '<div class="detail-body"><section class="panel"><div class="section-heading" style="margin-top:0"><h2>逐句精听</h2>' + btn(favorite ? '已收藏' : '收藏','favorite','outline','aria-pressed="' + favorite + '"') + '</div>' +
     '<div class="actions">' + btn(icon(audio.paused ? 'play' : 'pause') + '<span>' + (audio.paused ? '播放' : '暂停') + '</span>', 'toggle','primary','id="detail-play"') +
-    (item.kind === 'local' || item.examOrigin === 'local' ? btn('导入字幕','attach','outline') : '') +
+    (item.kind === 'local' || item.examOrigin === 'local' ? btn('校对字幕','caption-editor','outline') + btn('导入字幕','attach','outline') : '') +
     (item.captionsPending ? btn('检查字幕','refresh-captions','outline') : '') +
     (native && cues.some(cue=>cue.en) ? btn('逐句跟读','shadow-open','outline') : '') +
     (cues.length ? btn('导出听力原文','transcript-export','outline') : '') +
@@ -180,7 +180,7 @@ function detail(item) {
     select('subtitle-size','字号',[16,19,22,26,30,36].map(n=>[n,n+' px']),s.font) +
     (cues.length ? btn(loop ? '单句循环已开' : '单句循环','loop','outline','aria-pressed="' + loop + '"')  +
       '<label class="field">跟随播放 <input id="follow" type="checkbox" ' + (follow ? 'checked' : '') + '></label>' : '') +
-    '</div>' + (item.subtitleQuality==='draft' && !attachments.has(item.id) ? '<p class="muted">自动字幕待校对。</p>' : '') + (cues.some(cue=>cue.en) && ['both','en'].includes(s.mode) ? highlightTools() : '') + subtitleBox + '</section><aside class="stack">' +
+    '</div>' + (['draft','enhanced'].includes(item.subtitleQuality) && !attachments.has(item.id) ? '<p class="muted">'+(item.subtitleQuality==='enhanced'?'新版自动字幕，可逐句校对。':'自动字幕待校对。')+'</p>' : '') + (cues.some(cue=>cue.en) && ['both','en'].includes(s.mode) ? highlightTools() : '') + subtitleBox + '</section><aside class="stack">' +
     '<section class="panel stack"><h2>播放方式</h2><div class="player-tools playback">' + select('play-mode','队列',playModes,s.playMode || 'sequence') +
     btn('定时停止','sleep','outline') + '</div><p class="muted" id="playback-status">' + e(playbackStatus()) + '</p><div class="actions">' +
     btn('上一段','previous','outline') + btn('下一段','next','outline') + '</div></section></aside></div>'
@@ -490,6 +490,42 @@ function fileForm(attach) {
     '<label class="field">独立中文字幕（可选）<input type="file" name="chinese" accept=".srt,.vtt,text/vtt"></label>' +
     '<p class="muted">接受 SRT 和 WebVTT，文件保存在当前设备上。</p>','导入',attach ? 'attach-form' : 'material-form'))
 }
+async function openCaptionEditor() {
+  const target=current
+  if (!target) return
+  try {
+    const {editSubtitles,srtText}=await import('./subtitle-editor.js?v=2.0.0')
+    if(current!==target)return
+    if(!document.getElementById('caption-editor-style')){
+      const style=document.createElement('link')
+      Object.assign(style,{id:'caption-editor-style',rel:'stylesheet',href:'subtitle-editor.css?v=2.0.0'})
+      document.head.append(style)
+    }
+    if(!cues.length && (target.captionsUrl || target.privateAudio) && !target.cues)await loadEpisodeCaptions(target)
+    if(current!==target)return
+    message('校对双语字幕','<div id="caption-editor"></div>')
+    modal.classList.add('wide-dialog')
+    editSubtitles($('caption-editor'),cues,{position:audio.currentTime,cloud:target.privateAudio&&Boolean(ownerAccess()),
+      play:row=>{shadowPreview=row;playAudio(row.start)},save:async(rows,mode)=>{
+        const filename=(target.zh||target.title||'回声岛字幕').replace(/[\\/:*?"<>|]/g,'_').slice(0,78)+'.srt'
+        if(mode==='export'){
+          if(native?.saveText)native.saveText(filename,srtText(rows))
+          else saveFile(filename,srtText(rows),'application/x-subrip')
+          return '已生成 SRT 文件。'
+        }
+        const data={id:'attachment:'+target.id,targetId:target.id,cues:rows,label:'你已校对的字幕'}
+        await materialTransaction('readwrite',store=>store.put(data))
+        ingestMaterial(data)
+        if(current===target){cues=rows;transcriptLabel=data.label;active=-1;render()}
+        if(mode==='cloud'){
+          try{await savePrivateReview(target.remoteId,rows)}catch(error){throw new Error('已保存到本机。'+error.message)}
+          return '已保存到本机和私仓。重新打开录音时可读取更新。'
+        }
+        return '你的校对已保存到本机。'
+      }
+    })
+  } catch (error) {toast(error.message||'校对工具暂时无法打开。')}
+}
 async function importMaterial(f, attach) {
   const fields = new FormData(f), target = current
   const first = fields.get('subtitle'), second = fields.get('chinese'), media = fields.get('media')
@@ -564,7 +600,7 @@ function bookForm(f) {
   const existing = book.items.find(x=>x.id!==previous?.id && norm(x.en)===norm(word))
   if (existing) return toast('这本生词本已有这个词。')
   if (previous) previousBook.items = previousBook.items.filter(x=>x.id !== previous.id)
-  book.items.push({...previous, id:previous?.id || uid(), en:word, zh:meaning, example:d.get('example'), due:previous?.due || localDay(), reviews:previous?.reviews || 0,speak:previous?.speak || 0,dictate:previous?.dictate || 0,interval:previous?.interval || 0})
+  book.items.push({...previous, id:previous?.id || uid(), en:word, zh:meaning, example:d.get('example'), due:previous?.due || localDay(), added:previous ? previous.added : localDay(), reviews:previous?.reviews || 0,speak:previous?.speak || 0,dictate:previous?.dictate || 0,interval:previous?.interval || 0})
   bookId = book.id
   persist()
   modal.close()
@@ -722,7 +758,7 @@ const actions = {
   'seek-cue':el=>{seekTo(cues[Number(el.dataset.index)].start); playAudio()},
   word:el=>{if(!selectedWords().length)wordDialog(el.dataset.word, Number(el.dataset.cue))},
   say:el=>say(el.dataset.word),
-  'import-material':()=>fileForm(false), attach:()=>fileForm(true),
+  'import-material':()=>fileForm(false), attach:()=>fileForm(true), 'caption-editor':()=>openCaptionEditor(),
   'new-book':()=>message('新建生词本',form(field('名称','name','',true),'创建','book-form')),
   'new-word':()=>wordDialog(),
   reveal:()=>{reveal=true;render()}, 'flash-next':()=>{flashIndex++;reveal=false;render()},
@@ -749,7 +785,7 @@ const actions = {
   'private-key':async ()=>{
     try{
       const {key,expires}=await newStudyKey()
-      message('平板听力密钥','<p class="muted">在平板或安卓浏览器的「私人听力」输入。有效期至 '+e(new Date(expires).toLocaleDateString('zh-CN'))+'。</p><input type="text" readonly value="'+e(key)+'" aria-label="听力密钥" onclick="this.select()">')
+      message('平板听力密钥','<p class="muted">在平板或安卓的「私人听力」输入。有效期 365 天，到期日 '+e(new Date(expires).toLocaleDateString('zh-CN'))+'。</p><input type="text" readonly value="'+e(key)+'" aria-label="听力密钥" onclick="this.select()">')
     }catch(error){toast(error.message)}
   },
   'private-reload':()=>refreshPrivate().catch(error=>toast(error.message)),
