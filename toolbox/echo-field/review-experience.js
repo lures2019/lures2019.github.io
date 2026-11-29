@@ -26,7 +26,7 @@ export function director(){
  let canvas=null, pending, failed=false, lastHost
  async function prepare(){
   if(canvas||failed)return canvas
-  pending ||= import('./review-3d.js?v=2.2.0').then(({createScene})=>{canvas=createScene();return canvas}).catch(()=>{failed=true;return null})
+  pending ||= import('./review-3d.js?v=2.3.0').then(({createScene})=>{canvas=createScene();return canvas}).catch(()=>{failed=true;return null})
   return pending
  }
  function mount(host,spec){

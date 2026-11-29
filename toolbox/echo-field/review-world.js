@@ -47,18 +47,21 @@ export const AVATARS=[
  {id:'ling',name:'银铃',gender:'女生',cost:55,hue:54},{id:'hei',name:'山砾',gender:'男生',cost:55,hue:19}
 ]
 export const SKINS=[
- {id:'natural',name:'原野',cost:0,hue:0},{id:'sea',name:'海玻璃',cost:25,hue:118},{id:'ember',name:'云霞',cost:32,hue:307},
- {id:'glacier',name:'霜蓝',cost:42,hue:168},{id:'aurora',name:'极光',cost:60,hue:240}
+ {id:'natural',name:'原野',cost:0,hue:0,detail:'杏色绒毛 · 小铜铃'},
+ {id:'sea',name:'海玻璃',cost:25,hue:118,detail:'青瓷绒毛 · 水纹鳍饰'},
+ {id:'ember',name:'云霞',cost:32,hue:307,detail:'烤栗色绒毛 · 红绸披巾'},
+ {id:'glacier',name:'霜蓝',cost:42,hue:168,detail:'雾蓝绒毛 · 六瓣晶冠'},
+ {id:'aurora',name:'极光',cost:60,hue:240,detail:'紫藤绒毛 · 星月发饰'}
 ]
 export const PEOPLE=[
  {id:'keeper',name:'洛然',role:'兔耳向导',icon:'◈',lines:['地图上的每一处都能用复习打开。先带一小组生词出航。','去普通关时，一组词会从两个方向出现。先读一遍上下文再想答案。'],gift:'tonic'},
  {id:'smith',name:'闻野',role:'成年女船长',icon:'ϟ',lines:['护符能挡反击，流星刃会在答对时亮起。道具都可以在战斗中用。','拿不准时先用提灯。自己想出余下的字，才会留下印象。'],gift:'shield'},
  {id:'scribe',name:'苏禾',role:'档案馆小见习生',icon:'✿',lines:['做错的词会进入错词回顾。有多个中文答案时，可以在词义里用分号隔开。','每周首领收集本周加入生词本的词。正反两个方向都答对才算拿下一个词。'],gift:'hint'}
 ]
-const mounts=[['云马','♞'],['潮鲲','♒'],['雾狐','✧'],['石犀','◆'],['灯龙','♨'],['山鹿','♆'],['铜鸮','❖'],['冰狼','✵'],['海龟','⬡'],['砂猫','☼']]
+const mounts=[['骥马','♞','修长颈线与梳背鬃毛'],['潮鲲','♒','流线鱼身与分叉云鳍'],['九尾狐','✧','九条扇形尾与尖耳'],['玄角牛','◆','宽肩、硬蹄与弯月牛角'],['应龙','♨','盘旋龙身、长须与金爪'],['云鹿','♆','树枝状鹿角与轻蹄'],['金翎鹰','❖','分层翼羽、鹰喙与鹰爪'],['银纹巨蛇','✵','盘身、腹纹与分叉蛇信'],['玄武龟','⬡','六边形龟甲与铜护边'],['狻猊','☼','层叠狮鬃与厚爪']]
 const mountPlaces=['松林','雪原','琥珀','北潮','熔岩','萤谷','星岭','竹湾','暗河','晨钟']
-export const MOUNTS=mounts.flatMap(([kind,icon],family)=>mountPlaces.map((prefix,trail)=>({
- id:'ride-'+(family*10+trail),name:prefix+kind,icon,family,hue:(family*26+trail*17)%360,
+export const MOUNTS=mounts.flatMap(([kind,icon,model],family)=>mountPlaces.map((prefix,trail)=>({
+ id:'ride-'+(family*10+trail),name:prefix+kind,icon,family,kind,model,hue:(family*26+trail*17)%360,
  cost:18+family*3+trail*2,detail:['出战获得 1 格盾','出战多 1 格生命','开局赠 1 次提示','每波首次答对获得 1 星币','帮助发现下一条航路'][family%5]
 })))
 

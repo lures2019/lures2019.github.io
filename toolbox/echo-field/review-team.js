@@ -20,6 +20,7 @@ function couple(rel){
 }
 export function createTeam(api,{cards,notice,render,voice,artStyle}){
   let room=null, timer, polling=false, lastSignal=0, peer, mic, pendingOffer, incoming=[], audio, fingerprint='', visible=false
+  let joining=false, checking=false, link=''
   const request=(action,data={})=>api.request('team','POST',{action,code:room?.code,...data})
   functions()
   function functions(){
@@ -33,6 +34,8 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
   }
   async function apply(next){
     room=next
+    const reconnected=Boolean(link)
+    link=''
     for(const signal of next.signals||[]){
       if(signal.id<=lastSignal)continue
       lastSignal=signal.id
@@ -48,13 +51,17 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
       if(signal.kind==='ice'){if(peer?.remoteDescription)await peer.addIceCandidate(signal.payload).catch(()=>{});else incoming.push(signal.payload)}
     }
     const mark=JSON.stringify([next.code,next.paired,next.index,next.feedback,next.note,next.scores,next.relationship,Boolean(pendingOffer),peer?.connectionState])
-    if(mark!==fingerprint){fingerprint=mark;render()}
+    if(mark!==fingerprint||reconnected){fingerprint=mark;render()}
   }
   async function poll(){
     if(!room||polling||document.hidden)return
     polling=true
     try{await apply(await request('status',{after:lastSignal}))}
-    catch(error){if(/房间|过期|加入/.test(error.message)){reset();notice(error.message)}}
+    catch(error){
+      if(error.kind==='request'&&/房间.*(?:不存在|已过期|已关闭)|已经离开|未加入/.test(error.message)){
+        reset();notice(error.message)
+      }else if(!link){link='连接中断，房间已保留。'+error.message;render()}
+    }
     finally{polling=false}
   }
   function resume(){
@@ -111,6 +118,8 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
   }
   function html(){
     let section='<h1>邀请组队</h1><p class="lede">用邀请码邀请熟人。组队时可分别开启自己的麦克风。</p>'
+    if(!api.compatible)return section+'<section class="panel"><h2>此地址暂不支持联机</h2><p>请用正式网页或安卓应用进入组队。</p><a class="pill" href="'+esc(api.official)+'" target="_blank" rel="noopener">打开正式组队页面</a></section>'
+    section+='<div class="teamConnection"><span role="status">'+esc(link||'同一个邀请链接支持手机和电脑。')+'</span>'+button(checking?'检查中…':'检查联机连接','check')+'</div>'
     if(!room)return section+'<div class="grid"><section class="panel"><h2>创建房间</h2><form class="stack" id="team-create"><label>组队模式<select name="mode">'+Object.entries(modes).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('')+'</select></label><p class="quiet-text">从当前生词本选取最多 12 个词，仅加入房间的队友可见。亲子模式由创建者当家长。</p><button class="primary">创建邀请</button></form></section><section class="panel"><h2>加入房间</h2><form class="stack" id="team-join"><label>队友的邀请码<input name="code" required maxlength="12" autocomplete="off" spellcheck="false"></label><button>加入</button></form></section></div>'
     section+='<div class="stack"><section class="panel"><div class="spread"><div><h2>'+modes[room.mode]+'</h2><p>邀请码 <strong>'+esc(room.code)+'</strong> · '+(room.paired?'队友已加入':'等待队友')+'</p></div><div class="actions">'+button('复制邀请码','copy')+button('离开房间','leave')+'</div></div>'+
       (room.paired?'<div class="actions">'+(peer?button('关闭语音','mute'):button(pendingOffer?'接受语音邀请':'开启语音','voice'))+(peer?'<span class="pill">'+(peer.connectionState==='connected'?'语音已连接':'语音连接中')+'</span>':'')+'</div>':'')+'</section>'
@@ -129,6 +138,16 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
   }
   async function act(action,value){
     try{
+      if(action==='check'){
+        if(checking)return
+        checking=true;render()
+        try{
+          await api.request('presence','POST')
+          link='已连接联机服务。'
+          if(room)await poll()
+        }catch(error){link=error.message}
+        finally{checking=false;render()}
+      }
       if(action==='copy'){await navigator.clipboard.writeText(room.code);notice('已复制邀请码。')}
       if(action==='leave'){await request('leave');reset()}
       if(action==='cheer')await apply(await request('cheer'))
@@ -143,6 +162,9 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
     }catch(error){if(action==='voice')stopVoice();notice(error.message||'本次操作未完成。')}
   }
   async function submit(action,data){
+    if(joining)return
+    joining=true
+    notice(action==='create'?'正在创建邀请…':action==='join'?'正在加入房间…':'正在提交答案…')
     try{
       if(action==='create'){
         const words=cards().filter(word=>word.en.length<=100&&word.zh.length<=220).slice(0,12).map(word=>[word.en,word.zh])
@@ -151,7 +173,9 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
       }
       if(action==='join')await apply(await request('join',{code:data.get('code').trim().toUpperCase()}))
       if(action==='answer')await apply(await request('answer',{answer:data.get('answer').trim(),index:room.index}))
+      notice(action==='create'?'房间已创建。':action==='join'?'已加入房间。':'已提交。')
     }catch(error){notice(error.message||'组队操作没有完成。');poll()}
+    finally{joining=false}
   }
   return {html,act,submit,resume,pause}
 }

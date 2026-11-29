@@ -1,12 +1,15 @@
 import {escape as esc, localDay, dayOffset} from './core.js?v=1.5.0'
-import {SCENES, ENEMIES, BOSSES, ITEMS, AVATARS, SKINS, PEOPLE, MOUNTS} from './review-world.js?v=2.0.0'
+import {SCENES, ENEMIES, BOSSES, ITEMS, AVATARS, SKINS, PEOPLE, MOUNTS} from './review-world.js?v=2.3.0'
 import {profileKey, readProfile, saveProfile, allCards, accepts, questions, weeklyCards, weekStart, weekIndex, orderCards, gradeWord, growth} from './review-engine.js?v=2.1.0'
-import {worldFrame, previewFrame, director, petActions} from './review-experience.js?v=2.2.0'
+import {worldFrame, previewFrame, director, petActions} from './review-experience.js?v=2.3.0'
+import {recallChoices} from './review-choices.js?v=2.3.0'
+import {dailyRange,dailyPracticeSize,trackPractice} from './review-plan.js?v=2.3.0'
+import {detailsFor} from './review-word-fact.js?v=2.3.0'
 
 const $=id=>document.getElementById(id)
 const out=$('stage'), id=profileKey()
 let profile=readProfile(id), pane='', game=null, stage=0, shop='items', mountFamily=0, audioContext
-let network, team, rank, networkError=''
+let network, networkPending, team, rank, networkError=''
 const stageDirector=director()
 let shelf, planner, focusShop='', rankFocus='', draftAvatar=''
 const artStyles=new Map()
@@ -22,6 +25,7 @@ const cards=()=>allCards(profile)
 const save=fn=>{profile=saveProfile(id,state=>{fn(state.reviewQuest,state);state.reviewQuest.last=localDay()});return q()}
 const notice=text=>{$('notices').textContent=text}
 const titles={normal:'普通闯关',endless:'无尽远征',boss:'每周首领',dictation:'在线听写'}
+const dictationStyles={audio:'只听发音',meaning:'释义＋发音',mixed:'两种交替'}
 const button=(text,action,value='',style='')=>'<button type="button" class="'+style+'" data-action="'+action+'" data-value="'+esc(value)+'">'+text+'</button>'
 const panel=(head,inside,style='')=>'<article class="panel '+style+'"><h2>'+head+'</h2>'+inside+'</article>'
 const header=(title,lead)=>'<h1>'+title+'</h1><p class="lede">'+lead+'</p>'
@@ -44,8 +48,8 @@ const voice=text=>{
   if(!window.speechSynthesis)return false
   const line=new SpeechSynthesisUtterance(text)
   line.lang='en-GB';line.rate=.88
-  const accents=speechSynthesis.getVoices()
-  line.voice=accents.find(item=>item.lang==='en-GB')||null
+  const accents=speechSynthesis.getVoices().filter(item=>item.lang.replace('_','-').toLowerCase()==='en-gb')
+  line.voice=accents.find(item=>/natural|neural|google/i.test(item.name))||accents[0]||null
   speechSynthesis.cancel();speechSynthesis.speak(line)
   return true
 }
@@ -97,16 +101,20 @@ function drawCurve(){
   marks.forEach((value,i)=>{ctx.beginPath();ctx.arc(x(i),y(value),3.5,0,Math.PI*2);ctx.fill()})
 }
 function study(){
-  const due=dueCards(), all=practiceCards(), upcoming=Array.from({length:7},(_,i)=>all.filter(card=>i===0?!card.due||card.due<=localDay():card.due===dayOffset(i)).length)
+  const due=dueCards(), all=practiceCards(), upcoming=[due.length,...Array.from({length:6},(_,i)=>all.filter(card=>!q().weak[card.id]?.pending&&card.due===dayOffset(i+1)).length)]
   const maximum=Math.max(1,...upcoming)
-  const bars=(numbers,max,days)=>'<div class="chart" aria-hidden="true">'+numbers.map((number,i)=>'<div style="--bar:'+number/max*100+'%"><span>'+days[i]+'</span></div>').join('')+'</div>'
-  const schedule=panel('未来 7 天复习量',bars(upcoming,maximum,['今天','明天','+2 天','+3 天','+4 天','+5 天','+6 天'])+'<p class="quiet-text">'+upcoming.map((number,i)=>dayOffset(i).slice(5)+' '+number+'词').join(' · ')+'</p>')
+  const sum=upcoming.reduce((total,n)=>total+n,0)
+  const schedule='<article class="panel weekSchedule"><div class="weekScheduleHead"><h2>未来 7 天复习量</h2><span class="weekTotal">共 <b>'+sum+'</b> 词</span></div><div class="weekScroll" tabindex="0" aria-label="未来七天复习日期，窄屏可横向浏览"><ol class="weekRail">'+upcoming.map((number,i)=>{
+   const date=dayOffset(i);return '<li class="weekDay '+(!i?'today':'')+'"><small>'+(!i?'今天':i===1?'明天':new Date(date+'T12:00:00').toLocaleDateString('zh-CN',{weekday:'short'}))+'</small><div class="weekTrack" aria-hidden="true"><div style="--fill:'+Math.max(0,number/maximum*100)+'%"></div></div><div class="weekNumbers"><time datetime="'+date+'">'+date.slice(5)+'</time><strong>'+number+'<span>词</span></strong></div></li>'
+  }).join('')+'</ol></div></article>'
   const curve=panel('艾宾浩斯遗忘曲线','<canvas id="forgetting-curve" role="img" aria-label="从刚学到一周后，随时间下降的记忆强度示意曲线" style="width:100%;height:118px"></canvas><small style="display:flex;justify-content:space-between">'+['刚学','20 分','1 小时','9 小时','1 天','2 天','7 天'].map(x=>'<span>'+x+'</span>').join('')+'</small><p class="quiet-text">曲线示意记忆随时间下降。每次答对逐步拉长间隔，从 1 天排到 60 天。答错的词会提前回到复习队列。</p>')
-  return header('复习与听写','先听，再写。中途可以重听，答完再看词义。')+'<div class="stack"><div class="grid">'+
-    panel('在线听写',scopeControl()+'<p class="quiet-text">当前范围 '+all.length+' 词，'+due.length+' 词到期，'+weakCards().length+' 个错词待重练。</p><div class="actions">'+button('听写到期词','start','dictation','primary')+button('定向复盘错词','start','weak')+button('听写所有词','start','all')+'</div>'+(all.length?'':'<a href="#words">选择一个词本</a>')+quietToggle()+'<small>听写使用设备里的英语语音。题目和结果保存在当前档案。</small>')+schedule+'</div><div class="grid">'+curve+panel('最近需要再练的词',weakCards().sort((a,b)=>(q().weak[b.id].date||'').localeCompare(q().weak[a.id].date||'')).slice(0,16).map(card=>'<p><strong>'+esc(card.en)+'</strong> · '+esc(card.zh)+' <small>错 '+q().weak[card.id].count+' 次 · '+esc(q().weak[card.id].date||'')+'</small></p>').join('')||'<p class="quiet-text">答错的词会出现在这里。</p>')+'</div></div>'
+  const practice=panel('在线听写',scopeControl()+'<p class="quiet-text">当前范围 '+all.length+' 词，'+due.length+' 词到期，'+weakCards().length+' 个错词待重练。</p><div class="actions">'+button('听写到期词','start','dictation','primary')+button('定向复盘错词','start','weak')+button('听写所有词','start','all')+'</div>'+(all.length?'':'<a href="#words">选择一个词本</a>')+quietToggle()+'<small>听写使用设备里的英语语音。题目和结果保存在当前档案。</small>')
+  const recent=panel('最近需要再练的词',weakCards().sort((a,b)=>(q().weak[b.id].date||'').localeCompare(q().weak[a.id].date||'')).slice(0,16).map(card=>'<p><strong>'+esc(card.en)+'</strong> · '+esc(card.zh)+' <small>错 '+q().weak[card.id].count+' 次 · '+esc(q().weak[card.id].date||'')+'</small></p>').join('')||'<p class="quiet-text">答错的词会出现在这里。</p>')
+  return header('复习与听写','先听发音，再输入英文。提交后查看音标、词性和释义。')+'<div class="stack">'+schedule+'<div class="studyOverview">'+practice+'<div class="stack">'+curve+recent+'</div></div></div>'
 }
 function scopeControl(){return '<div class="scopeBar"><label>练习词本<select id="scope-book"><option value="">全部生词本</option>'+profile.books.map(book=>'<option value="'+esc(book.id)+'" '+(q().bookScope===book.id?'selected':'')+'>'+esc(book.name)+'</option>').join('')+'</select></label>'+
-  (pane==='study'?'<label>每轮词数<select id="study-length">'+[5,10,20].map(n=>'<option value="'+n+'" '+((q().studyCount||10)===n?'selected':'')+'>'+n+' 词</option>').join('')+'</select></label>':'')+'</div>'}
+  (pane==='study'?'<label>每轮词数<select id="study-length">'+[5,10,20].map(n=>'<option value="'+n+'" '+((q().studyCount||10)===n?'selected':'')+'>'+n+' 词</option>').join('')+'</select></label>'+dictationControl():'')+'</div>'}
+function dictationControl(){return '<label>听写提示<select data-dictation-style>'+Object.entries(dictationStyles).map(([id,label])=>'<option value="'+id+'" '+((q().dictationStyle||'audio')===id?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'}
 function lobby(){
   const modes=[['normal','普通闯关','每一关检查一组词的两个方向。'],['endless','无尽远征','每波换场景和怪物。连续打过的波数计入战绩。'],['boss','每周首领','本周新增词全部双向复盘，断点续打。']]
   return '<div class="editionHead missionHead"><div><span class="submark">ECHO FIELD / ADVENTURE</span><h1>回声群岛</h1><p class="lede">靠近营地人物交谈，穿过传送门进入实战。</p></div><div class="actions">'+(q().avatar ? (practiceCards().length?button('进入实战','start','normal','primary'):'<a class="textCta" href="#words">选择词本</a>') : '<a class="textCta" href="#archive">设定探险者</a>')+(q().checkpoint?button('继续战斗','resume'):'')+'</div></div>'+
@@ -124,8 +132,8 @@ function selectedStock(){
 function stockState(item){
  if(shop==='items')return {detail:item.kind+' · '+item.detail,own:false,current:false,count:q().inventory[item.id]||0}
  if(shop==='avatars')return {detail:item.gender,own:allowedAvatar(item),current:q().avatar===item.id}
- if(shop==='skins')return {detail:'小汐外观',own:!item.cost||q().skins.includes(item.id),current:q().skin===item.id}
- return {detail:item.detail,own:q().mounts?.includes(item.id),current:q().mount===item.id}
+ if(shop==='skins')return {detail:item.detail,own:!item.cost||q().skins.includes(item.id),current:q().skin===item.id}
+ return {detail:item.model+' · '+item.detail,own:q().mounts?.includes(item.id),current:q().mount===item.id}
 }
 function market(){
  const tabs=[['items','道具'],['avatars','角色'],['skins','皮肤'],['mounts','坐骑']]
@@ -133,7 +141,7 @@ function market(){
  const price=selected.current?'已装备':selected.own?'装备':item.cost+' 星币 · 购买'
  return '<div class="editionHead missionHead"><div><span class="submark">ECHO FIELD / ATELIER</span><h1>航行装备室</h1><p class="lede">选中装备即可旋转预览。</p></div><span class="pill balance">星币 '+q().coins+'</span></div>'+
   '<div class="catalogueGrid"><section class="panel catalogue"><div class="itemTabs">'+tabs.map(([tag,label])=>button(label,'shop',tag,shop===tag?'primary':'')).join('')+'</div>'+
-  (shop==='mounts'?'<label>坐骑家族<select id="mount-family">'+MOUNTS.filter(m=>m.id.endsWith('0')).map((m,i)=>'<option value="'+i+'" '+(i===mountFamily?'selected':'')+'>'+m.name.slice(2)+'</option>').join('')+'</select></label>':'')+
+  (shop==='mounts'?'<label>坐骑家族<select id="mount-family">'+MOUNTS.filter(m=>m.id.endsWith('0')).map((m,i)=>'<option value="'+i+'" '+(i===mountFamily?'selected':'')+'>'+m.kind+'</option>').join('')+'</select></label>':'')+
   '<div class="stockList">'+storeList().map(entry=>'<button type="button" data-action="inspect" data-value="'+entry.id+'" aria-pressed="'+(entry.id===item.id)+'"><strong>'+entry.name+'</strong><small>'+ (stockState(entry).current?'已装备':stockState(entry).own?'已拥有':entry.cost+' 星币')+'</small></button>').join('')+'</div></section>'+
   '<section class="panel displayCase">'+previewFrame()+'<div class="spread"><div><h2>'+item.name+'</h2><small>'+selected.detail+(selected.count!==undefined?' · 持有 '+selected.count:'')+'</small></div><button type="button" class="primary" data-action="buy" data-value="'+shop+':'+item.id+'" '+(selected.current||!selected.own&&q().coins<item.cost?'disabled':'')+'>'+price+'</button></div></section></div>'
 }
@@ -151,73 +159,135 @@ const viewedMonster=game=>game.boss||ENEMIES[(game.scene*5+game.wave*11+game.tot
 function current(){
   const x=game?.pool[0]
   if(!x)return null
-  const field=game.mode==='dictation'?'dictation':x.dir
-  const scene=SCENES[game.scene]
-  const useChoices=game.mode!=='dictation' && (scene.rule==='choices'&&game.total%3===2 || game.boss?.style==='frost'&&game.total%4===1)
-  const useVoice=x.dir==='dictation'||game.mode!=='dictation'&&x.dir==='en-zh'&&(scene.rule==='echo'||game.boss?.style==='clock')
-  return {...x,field,useChoices,useVoice}
+  const useChoices=x.dir!=='dictation'&&!(x.dir==='zh-en'&&game.spelling)
+  return {...x,useChoices,useVoice:x.dir==='dictation'}
 }
+const choiceCache=new WeakMap()
 function options(x){
-  const field=x.dir==='en-zh'?'zh':'en', target=x.card[field]
-  const others=[...new Set(practiceCards().map(card=>card[field]).filter(value=>!accepts(x.card,x.dir,value)))].slice(0,3)
-  if(others.length<2)return ''
-  others.splice(game.total%(others.length+1),0,target)
-  return '<div class="choice-grid">'+others.map(value=>button(esc(value),'choice',value,'choice')).join('')+'</div>'
+  if(!choiceCache.has(x.card))choiceCache.set(x.card,{})
+  const cached=choiceCache.get(x.card)
+  const values=cached[x.dir]??=recallChoices(x,cards())
+  return '<div class="choice-grid" role="group" aria-label="候选答案">'+values.map((value,i)=>button('<span class="choiceLetter" aria-hidden="true">'+String.fromCharCode(65+i)+'</span><span lang="'+(x.dir==='zh-en'?'en':'zh')+'">'+esc(value)+'</span>','choice',value,'choice')).join('')+'</div>'
+}
+function toolSlot(item){
+ const count=q().inventory[item.id]||0, info='tool-effect-'+item.id
+ return '<div class="toolSlot"><button type="button" class="toolUse" data-action="use" data-value="'+item.id+'" aria-describedby="'+info+'"><span aria-hidden="true">'+item.icon+'</span> '+esc(item.name)+' <small>×'+count+'</small></button><span class="toolEffect" id="'+info+'" role="tooltip">'+esc(item.detail)+'</span></div>'
+}
+function wordFact(card){
+ if(!card)return ''
+ return '<aside class="wordFact" aria-label="词条解析"><div class="wordFactTitle"><strong lang="en">'+esc(card.en)+'</strong>'+button('▶ 重听','listen-fact','','quiet')+'</div><div class="wordFactMeta"><span><small>音标</small> <span data-ipa>读取中</span></span><span><small>词性</small> <span data-pos>读取中</span></span></div><p><small>释义</small> '+esc(card.zh)+'</p>'+(card.example?'<p class="contextLine" lang="en">'+esc(card.example)+'</p>'+button('▶ 听例句','listen-fact','example','quiet'):'')+'</aside>'
+}
+function spellingDifference(item){
+ if(item.dir!=='dictation'||!item.input||item.correct||!/^[a-z]+$/i.test(item.card.en))return ''
+ const answer=item.input.trim().toLowerCase(), expected=item.card.en.toLowerCase()
+ let i=0
+ while(i<expected.length&&answer[i]===expected[i])i++
+ const explanation=i===expected.length?'正确单词后还有多余字符。':i===answer.length?'从第 '+(i+1)+' 个字母起还没写。':'从第 '+(i+1)+' 个字母起有出入。'
+ return '<p class="letterNote">'+explanation+'</p>'
+}
+function populateFact(slot,card){
+ if(!slot||!card)return
+ detailsFor(card).then(({ipa,pos})=>{
+   if(!slot.isConnected)return
+   slot.querySelector('[data-ipa]').textContent=ipa?'/'+ipa+'/':'词典暂缺'
+   slot.querySelector('[data-pos]').textContent=pos.join(' · ')||'词典暂缺'
+ }).catch(()=>{
+   if(slot.isConnected){slot.querySelector('[data-ipa]').textContent='暂时读不到';slot.querySelector('[data-pos]').textContent='暂时读不到'}
+ })
+}
+function trackedUnit(scope){
+ const plan=q().plan
+ return scope&&plan?.book===scope.book&&plan.today?.day===scope.day?plan.today.practice?.units?.[scope.unit]:null
+}
+function repeatMisses(scope=game?.daily||game?.repair){
+ const fromPlan=trackedUnit(scope)?.misses
+ const all=new Map(cards().map(card=>[card.id,card]))
+ const pool=fromPlan?fromPlan.map(id=>all.get(id)).filter(Boolean).map(card=>({card,dir:'dictation',key:card.id+':dictation'})):
+   (game.misses||[]).filter(row=>all.has(row.card.id)).map(row=>({...row,card:all.get(row.card.id)}))
+ if(!pool.length){notice('这一组已经没有待订正的词。');return}
+ start('repair',1,0,{pool,scope})
 }
 function gameView(){
  const here=SCENES[game.scene], enemy=viewedMonster(game), art=game.mode!=='dictation'
  const x=current(), title=game.over?(art?'战斗结算':'学习小结'):titles[game.mode]+(game.mode==='endless'?' · 第 '+game.wave+' 波':'')
  const phase=game.incoming?'danger':game.pending?'armed':'answer'
- const progressText='已答 '+(game.total-game.pool.length)+'/'+game.total+' · 剩余 '+game.pool.length
+ const answered=game.total-game.pool.length+(game.daily?.offset||0), goal=game.daily?.goal||game.total
+ const progressText='已答 '+answered+'/'+goal+' · 剩余 '+(goal-answered)
  const hp='<div class="bars combatHud"><div><label for="player-life"><b>'+esc(q().name||avatar().name)+'</b><span>'+game.hp+' / '+game.maxHp+(game.guard?' · 盾 '+game.guard:'')+'</span></label><progress id="player-life" max="'+game.maxHp+'" value="'+game.hp+'"></progress></div><div><label for="monster-life"><b>'+esc(enemy.name)+'</b><span>'+game.pool.length+' / '+game.total+'</span></label><progress id="monster-life" class="enemy-health" max="'+Math.max(game.total,1)+'" value="'+game.pool.length+'"></progress></div></div>'
  const sky=art?'<div class="battleViewport" data-phase="'+phase+'">'+worldFrame({scene:here,title:enemy.name,battle:true,phase})+hp+'</div>':''
  if(game.correction){
   const item=game.correction, reference=item.dir==='en-zh'?item.card.zh:item.card.en
-  return header('先看这一词',progressText)+panel('听写订正','<div class="correctionPair"><div><small>你的答案</small><p>'+esc(item.input||'查看答案')+'</p></div><div><small>参考答案</small><p>'+esc(reference)+'</p></div></div><p>'+esc(item.card.en)+' · '+esc(item.card.zh)+'</p>'+(item.card.example?'<p class="contextLine" lang="en">'+esc(item.card.example)+'</p>':'')+'<div class="actions">'+button('重听这个词','listen')+button(game.over?'看本轮小结':'下一题','next-word','','primary')+(game.daily?button('稍后续练','stop'):'')+'</div>'+quietToggle(),'practiceCorrection')
+  return header(item.correct?'拼写正确':'核对这一词',progressText)+panel(item.correct?'词条解析':'听写订正',
+   (!item.correct?'<div class="correctionPair"><div><small>你的答案</small><p>'+esc(item.input||'查看答案')+'</p></div><div><small>正确写法</small><p>'+esc(reference)+'</p></div></div>':'')+
+   spellingDifference(item)+wordFact(item.card)+'<div class="actions">'+button(game.over?'看本轮小结':'下一题','next-word','','primary')+(game.daily?button('稍后续练','stop'):'')+'</div>'+quietToggle(),'practiceCorrection')
  }
- if(game.over)return header(title,esc(game.feedback||'练习结果已保存。'))+sky+panel('本轮记录','<p>答对 '+game.correct+' · 答错 '+game.errors+' · 剩余 '+game.pool.length+'</p><div class="actions">'+(game.mode==='endless'&&game.pass?button('进入下一波','next-wave','','primary'):'')+(game.mode==='dictation'&&game.errors?button('重练错词','start',game.daily?'daily-weak':'weak','primary'):'')+(game.daily||game.fromPlan?'<a class="pill" href="#plan">返回今日词汇</a>':button('返回','stop'))+'</div>')
- const showPrompt=x.useVoice?'听音后作答':x.dir==='en-zh'?x.card.en:x.card.zh
+ if(game.over){
+  const unit=trackedUnit(game.daily||game.repair), misses=unit?.misses?.length??game.misses?.length??0
+  const medal=Boolean(unit?.medal)||!unit&&game.spellingRound&&!misses&&game.correct===game.total
+  const more=game.daily&&answered<goal||game.repair&&(q().plan?.today?.practice?.seen||0)<(q().plan?.today?.entries?.length||0)
+  const totalAttempts=game.correct+game.errors
+  return header(title,esc(game.feedback||'练习结果已保存。'))+sky+panel('本轮记录','<p>答对 '+game.correct+' · 答错 '+game.errors+(art?' · 剩余 '+game.pool.length:totalAttempts?' · 正确率 '+Math.round(game.correct/totalAttempts*100)+'%':'')+'</p>'+(game.daily?'<p>'+progressText+'</p>':'')+
+   (medal?'<p class="spellingMedal">✦ 本组拼写全部通过 · 获得金章</p>':'')+
+   '<div class="actions">'+(game.mode==='endless'&&game.pass?button('进入下一波','next-wave','','primary'):'')+
+   (!art&&misses?button('只练本组 '+misses+' 个错词','repeat-misses','','primary'):'')+
+   (more?button('继续下一组','plan-practice','',misses?'':'primary'):'')+
+   (game.daily||game.fromPlan?'<a class="pill" href="#plan">返回今日词汇</a>':button('返回','stop'))+'</div>')
+ }
+ const style=q().dictationStyle||'audio'
+ const showMeaning=x.useVoice&&(style==='meaning'||style==='mixed'&&answered%2===0)
+ const showPrompt=x.useVoice&&!showMeaning?'听音后作答':x.dir==='en-zh'?x.card.en:x.card.zh
  const input=x.useChoices?options(x):''
  const context=x.dir==='en-zh'&&x.card.example?'<p class="contextLine" lang="en">'+esc(x.card.example)+'</p>':''
- const turn='<section class="panel turn battlePrompt" data-phase="'+phase+'"><div class="spread"><span class="pill">'+(x.dir==='dictation'?'听音写英文':x.dir==='en-zh'?'英文回忆中文':'中文回忆英文')+'</span><span>'+(art?(game.total-game.pool.length+1)+' / '+game.total:progressText)+'</span></div>'+
+ const tools='<div class="promptTools">'+button('▶ 听英文发音','listen','','quiet')+(x.card.example?button('朗读例句','listen-context','','quiet'):'')+
+   (x.dir==='zh-en'?button(x.useChoices?'听音拼写':'切回选择题','spelling','','quiet'):'')+'</div>'
+ const turn='<section class="panel turn battlePrompt" data-phase="'+phase+'"><div class="spread"><span class="pill">'+(x.dir==='dictation'?(showMeaning?'看释义、听音写英文':'听音写英文'):x.dir==='en-zh'?'选中文释义':x.useChoices?'选英文词':'听音拼写')+'</span><span>'+(art?(game.total-game.pool.length+1)+' / '+game.total:progressText)+'</span></div>'+
    (game.pending||game.incoming?'<div class="prompt">'+(game.pending?'蓄势完成':'敌人反击')+'</div><small>'+(game.pending?'用 Q 旋斩，或用 E 施放远程潮汐术。':'移出红色区域，或用空格闪避。')+'</small>':
-   '<div class="prompt">'+esc(showPrompt)+'</div>'+context+(x.useVoice?button('播放英文','listen','','quiet')+(x.card.example?button('朗读例句','listen-context','','quiet'):''):'')+
+   '<div class="prompt">'+esc(showPrompt)+'</div>'+context+tools+
    (input||'<form id="answer" class="answer"><input name="answer" aria-label="输入答案" required spellcheck="false" autocomplete="off" maxlength="220"><button class="primary">确认答案</button></form>'))+
    '<p class="feedback '+(game.ok===false?'bad':'good')+'" id="feedback" role="status">'+esc(game.feedback||'')+'</p>'+
+   wordFact(game.wordFact)+
    '<div class="actions">'+(!game.pending&&!game.incoming?button('看答案','reveal'):'')+(game.lastWrong?button('确认本次译法','accept-alias'):'')+
-   (game.mode==='dictation'||!game.incoming?button(game.daily?'稍后续练':game.mode==='dictation'?'结束练习':'存档并返回','stop'):'')+'</div>'+(art?'':quietToggle())+'</section>'
- const belt=art?'<details class="panel inventory"><summary>战斗道具</summary><div class="toolbelt">'+ITEMS.filter(i=>i.id!=='compass').map(item=>button(item.name+' · '+(q().inventory[item.id]||0),'use',item.id)).join('')+'</div></details>':''
+   (game.mode==='dictation'||!game.incoming?button(game.daily?'稍后续练':game.mode==='dictation'?'结束练习':'存档并返回','stop'):'')+'</div>'+(art?'':quietToggle()+(x.useVoice?'<div class="practiceMode">'+dictationControl()+'</div>':''))+'</section>'
+ const belt=art?'<details class="panel inventory" '+(game.beltOpen?'open':'')+'><summary>战斗道具</summary><div class="toolbelt">'+ITEMS.filter(i=>i.id!=='compass').map(toolSlot).join('')+'</div></details>':''
  return '<div class="battleTop"><div><h1>'+title+'</h1>'+(art?'<p>'+esc(here.name)+' · '+esc(here.detail)+'</p>':'')+'</div>'+(art?'<span class="battleStatus '+phase+'">'+({answer:'回忆词义',armed:'可以出招',danger:'闪避预警'}[phase])+'</span>':'')+'</div>'+(game.boss?'<p class="lede">'+esc(game.boss.rule)+'</p>':'')+'<div class="encounterGrid '+(art?'combatLayout':'soloPractice')+'">'+sky+turn+'</div>'+belt
 }
-function start(mode,wave=1,carry=0) {
+function start(mode,wave=1,carry=0,repair=null) {
   profile=readProfile(id)
-  const exercise=['dictation','weak','all','daily','daily-weak','plan-due'].includes(mode)
+  const exercise=['dictation','weak','all','daily','daily-weak','plan-due','repair'].includes(mode)
   if(!exercise && !q().avatar){location.hash='archive';notice('请先选择初始角色。');return}
   const all=practiceCards()
   const plan=q().plan
-  const plannedCards=()=>{const known=cards();return (plan?.today?.entries||[]).map(([en,zh])=>known.find(card=>card.bookId==='source:'+plan.book&&card.en===en&&card.zh===zh)).filter(Boolean)}
+  const entries=plan?.today?.entries||[]
+  const prior=mode==='daily'?plan?.today?.practice:null
+  const range=dailyRange(entries.length,prior?.seen)
+  const plannedCards=terms=>{
+   const book=cards().filter(card=>card.bookId==='source:'+plan?.book)
+   const saved=new Map(book.map(card=>[JSON.stringify([card.en,card.zh]),card]))
+   return terms.map(term=>saved.get(JSON.stringify(term))).filter(Boolean)
+  }
   const source={
     dictation:()=>dueCards(), weak:()=>weakCards(), all:()=>orderCards(all,q().weak),
-    daily:plannedCards,'daily-weak':()=>plannedCards().filter(card=>q().weak[card.id]?.pending),'plan-due':()=>todayDue().slice(0,5),
+    daily:()=>plannedCards(entries.slice(range.start,range.end)),
+    'daily-weak':()=>plannedCards(entries).filter(card=>q().weak[card.id]?.pending).slice(0,dailyPracticeSize),
+    'plan-due':()=>todayDue().slice(0,5),
     normal:()=>orderCards(all,q().weak).slice((stage*7)%Math.max(all.length,1),(stage*7)%Math.max(all.length,1)+8),
     endless:()=>orderCards(all,q().weak).sort((a,b)=>((a.en.charCodeAt(0)+wave*11)%51)-((b.en.charCodeAt(0)+wave*11)%51)).slice(0,Math.min(wave+6,14)),
     boss:()=>weeklyCards(cards())
   }[mode]||(()=>[])
-  const list=exercise&&!['daily','daily-weak','plan-due'].includes(mode)?source().slice(0,q().studyCount||10):source()
+  const list=repair?repair.pool.map(row=>row.card):exercise&&!['daily','daily-weak','plan-due'].includes(mode)?source().slice(0,q().studyCount||10):source()
   if(!list.length){notice(mode==='boss'?'本周还没有新增词条。新收藏的词会进入下一场首领战。':'当前范围没有可练习的词。请确认生词本里有英文和中文义项。');return}
   const set=exercise?'dictation':mode
   const boss=set==='boss'?BOSSES[weekIndex()%BOSSES.length]:null
-  const queue=mode==='weak'?list.flatMap(card=>[...new Set(q().weak[card.id].dirs||[q().weak[card.id].dir])]
+  const queue=repair?repair.pool:mode==='weak'?list.flatMap(card=>[...new Set(q().weak[card.id].dirs||[q().weak[card.id].dir])]
     .filter(dir=>['en-zh','zh-en','dictation'].includes(dir)).map(dir=>({card,dir,key:card.id+':'+dir}))):questions(list,set,wave)
   const known=q().weekly[week()]||[]
-  const daily=mode==='daily'&&plan?.today?.day===localDay()?{book:plan.book,day:plan.today.day}:null
-  const prior=daily?plan.today.practice:null
-  const pool=boss?queue.filter(x=>!known.includes(x.key)):queue.slice(Math.min(queue.length,prior?.seen||0))
+  const daily=mode==='daily'&&plan?.today?.day===localDay()?{book:plan.book,day:plan.today.day,offset:range.start,goal:entries.length,unit:Math.floor(range.start/dailyPracticeSize)}:null
+  const pool=boss?queue.filter(x=>!known.includes(x.key)):queue
   const mount=find(MOUNTS,q().mount), bonus=mount?.family%5
   const grown=growth(profile)
   const hp=(boss?Math.max(8,Math.ceil(queue.length/8)):6)+(bonus===1?1:0)+(grown.level>=3?1:0)
   game={mode:set,boss,pool,total:queue.length,wave,scene:boss?(weekIndex()+wave*4)%SCENES.length:set==='endless'?(stage+wave-1)%SCENES.length:stage,hp,maxHp:hp,guard:(bonus===0?1:0)+(grown.level>=2?1:0),armor:boss?.style==='tide'?2:0,critical:0,bonus:0,correct:0,errors:0,streak:0,ok:true,feedback:'',over:pool.length===0,pass:pool.length===0,encountered:new Set(),freeHint:bonus===2?1:0,mountBonus:bonus,carry}
-  Object.assign(game,{daily,fromPlan:['plan-due','daily-weak'].includes(mode),correct:prior?.correct||0,errors:prior?.errors||0})
+  Object.assign(game,{daily,repair:repair?.scope,fromPlan:Boolean(repair?.scope)||['plan-due','daily-weak'].includes(mode),misses:[],spellingRound:queue.every(row=>row.dir==='dictation')})
   if(!pool.length)game.feedback=daily?'今天的听写已完成。':'本周首领的双向复盘已经完成。'
   if(location.hash!==(exercise?'#study':'#quest')) location.hash=exercise?'study':'quest'
   render()
@@ -227,7 +297,9 @@ function start(mode,wave=1,carry=0) {
 function playAnswer(value, reveal=false, impact=null) {
   if(!game || game.over || game.correction || !value?.trim() || !impact && (game.pending || game.incoming))return
   const x=current(), ok=!reveal&&accepts(x.card,x.dir,value), was=game.encountered.has(x.key)
+  const typed=x.dir==='dictation'||x.dir==='zh-en'&&game.spelling
   if(game.mode!=='dictation'&&!impact){
+    game.wordFact=x.dir==='zh-en'&&game.spelling?x.card:null
     if(ok){game.pending=value;game.feedback='词义命中，选择招式完成进攻。';checkpoint();render();out.querySelector('[data-action="attack"]')?.focus({preventScroll:true});return}
     const round=game
     const reaction=evaded=>{if(game===round){delete round.incoming;playAnswer(value,reveal,{evaded})}}
@@ -238,12 +310,10 @@ function playAnswer(value, reveal=false, impact=null) {
   game.ok=ok
   game.lastWrong=!ok&&!reveal&&x.dir==='en-zh'&&/[\u3400-\u9fff]/.test(value)?{id:x.card.id,value:value.trim().slice(0,90)}:null
   save((state,data)=>{
-    const packet=game.daily&&state.plan?.book===game.daily.book&&state.plan?.today?.day===game.daily.day?state.plan.today:null
-    if(packet){
-      const seen=game.total-game.pool.length
-      if((packet.practice?.seen||0)>seen)return
-      packet.practice={seen:seen+1,correct:game.correct+Number(ok),errors:game.errors+Number(!ok)}
-    }
+    const scope=game.daily||game.repair
+    const packet=scope&&state.plan?.book===scope.book&&state.plan?.today?.day===scope.day?state.plan.today:null
+    const index=game.daily?game.daily.offset+game.total-game.pool.length:null
+    if(packet&&!trackPractice(packet,scope.unit,x.card.id,ok,index))return
     gradeWord(data,x,ok,was)
     if(ok && game.mode==='boss') state.weekly[week()]=[...new Set([...(state.weekly[week()]||[]),x.key])]
     if(ok && game.mode!=='dictation'){
@@ -253,6 +323,7 @@ function playAnswer(value, reveal=false, impact=null) {
     }
   })
   game.pool.shift()
+  game.spelling=false
   if(ok){
     game.correct++
     game.streak++
@@ -262,15 +333,18 @@ function playAnswer(value, reveal=false, impact=null) {
     if(game.boss?.style==='aurora'&&game.correct%4===0)game.scene=(game.scene+1)%SCENES.length
   }else{
     game.errors++
+    if(game.mode==='dictation')game.misses.push({card:x.card,dir:x.dir,key:x.key})
     game.streak=0
     game.feedback='记入错词。参考答案 '+(x.dir==='en-zh'?x.card.zh:x.card.en)
-    if(game.mode==='dictation')game.correction={card:x.card,dir:x.dir,input:reveal?'':value.trim()}
     if(game.mode!=='dictation'){
       game.pool.push(x)
       if(impact?.evaded)game.feedback+=' 已闪避反击。'
       else if(game.guard){game.guard--;game.feedback+=' 护盾挡住反击。'}
       else game.hp=Math.max(0,game.hp-((game.boss?.style==='ember'||game.armor>0||viewedMonster(game).trait==='反击')?2:1))
     }
+  }
+  if(game.mode==='dictation'&&(!ok||typed)){
+    game.correction={card:x.card,dir:x.dir,input:reveal?'':value.trim(),correct:ok}
   }
   if(!game.hp || !game.pool.length){
     game.over=true;game.pass=!game.pool.length
@@ -319,7 +393,7 @@ function acceptAlias(){
 function checkpoint(){
   if(!game||game.mode==='dictation')return
   save(state=>{
-    state.checkpoint=game.over?null:{...game,boss:undefined,pending:Boolean(game.pending),incoming:undefined,attacking:undefined,lastWrong:undefined,week:week(),encountered:[...game.encountered],
+    state.checkpoint=game.over?null:{...game,boss:undefined,pending:Boolean(game.pending),incoming:undefined,attacking:undefined,lastWrong:undefined,wordFact:undefined,week:week(),encountered:[...game.encountered],
       pool:game.pool.map(({card,dir})=>({id:card.id,dir}))}
   })
 }
@@ -357,7 +431,7 @@ function useItem(key) {
     shield:()=>{game.guard+=2;sound('heal')},
     blade:()=>{game.critical++;sound('big')},
     rune:()=>{game.bonus+=2;game.armor=0;sound('big')},
-    blink:()=>{game.pool.push(game.pool.shift());sound('hit')},
+    blink:()=>{game.pool.push(game.pool.shift());game.spelling=false;game.wordFact=null;sound('hit')},
     hint:()=>{game.feedback='答案开头 '+(x.dir==='en-zh'?x.card.zh[0]:x.card.en.slice(0,2))+'…';sound('coin')}
   }
   game.feedback=item.name+'已生效。'
@@ -505,9 +579,9 @@ function beginShelf(){
 }
 function beginPlan(){
  if(planner){planner.open();return}
- import('./review-plan.js?v=2.2.0').then(({createPlanner})=>{
+ import('./review-plan.js?v=2.3.0').then(({createPlanner})=>{
   const studyDays=()=>Array.from({length:7},(_,i)=>profile.events[dayOffset(-i)]).filter(event=>event?.seconds>0||event?.attempts>0).length
-  planner=createPlanner({save,current:q,addWords:(...args)=>addWords(...args,false),notice,practice:()=>start('daily'),reviewDue:()=>start('plan-due'),dueCount:()=>todayDue().length,studyDays,render:()=>{if(pane==='plan')render()}})
+  planner=createPlanner({save,current:q,addWords:(...args)=>addWords(...args,false),notice,practice:()=>start('daily'),repair:repeatMisses,reviewDue:()=>start('plan-due'),dueCount:()=>todayDue().length,studyDays,render:()=>{if(pane==='plan')render()}})
   return planner.open()
  }).catch(error=>notice(error.message||'学习计划暂时无法载入。'))
 }
@@ -517,8 +591,10 @@ function addWords(book,label,words,day=localDay(),select=true){
   const id='source:'+book
   let list=data.books.find(x=>x.id===id)
   if(!list){list={id,name:label,items:[]};data.books.push(list)}
+  const existing=new Set(list.items.map(item=>JSON.stringify([item.en,item.zh])))
   for(const [en,zh] of words){
-   if(list.items.some(item=>item.en===en&&item.zh===zh))continue
+   const key=JSON.stringify([en,zh]);if(existing.has(key))continue
+   existing.add(key)
    list.items.push({id:crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2),en,zh,example:'',due:day,added:day,reviews:0,speak:0,dictate:0,interval:0})
    count++
   }
@@ -534,18 +610,22 @@ function render(){
   document.querySelectorAll('[data-pane]').forEach(a=>a.setAttribute('aria-current',a.dataset.pane===pane?'page':'false'))
   const views={study,quest:lobby,shop:market,archive,rank:rankHtml,pet:petRoom,words:()=>shelf?.html()||header('词本航图','正在载入词本。'),plan:()=>planner?.html()||header('词汇学习计划','正在载入可用词本。'),team:()=>team?.html()||header('邀请组队','正在准备邀请和语音服务。')}
   out.innerHTML=game?gameView():views[pane]()
+  populateFact(out.querySelector('.wordFact'),game?.correction?.card||game?.wordFact)
+  const inventory=out.querySelector('.inventory')
+  if(game&&inventory){const active=game;inventory.ontoggle=()=>{active.beltOpen=inventory.open}}
   drawCurve()
   attachWorld()
 }
 async function getNetwork() {
   if(network)return network
-  const {createNetwork}=await import('./review-network.js?v=2.0.0')
-  network=await createNetwork(({online})=>{$('online').textContent=Number.isFinite(online)?online+' 人在线':'在线人数暂不可用'})
-  return network
+  networkPending ||= import('./review-network.js?v=2.3.0').then(({createNetwork})=>
+   createNetwork(({online})=>{$('online').textContent=Number.isFinite(online)?online+' 人在线':'在线人数暂不可用'}))
+   .then(api=>network=api).catch(error=>{networkPending=null;throw error})
+  return networkPending
 }
 async function getTeam(){
   if(!team){
-    const api=await getNetwork(), {createTeam}=await import('./review-team.js?v=2.1.0')
+    const api=await getNetwork(), {createTeam}=await import('./review-team.js?v=2.3.0')
     team=createTeam(api,{cards:practiceCards,notice,voice,artStyle,render:()=>{if(pane==='team')render()}})
   }
   team.resume()
@@ -584,6 +664,9 @@ out.addEventListener('click',event=>{
   const actions={
     start:()=>start(value),stop:()=>{const daily=game?.daily||game?.fromPlan;checkpoint();game=null;if(daily)location.hash='plan';render()},resume:resumeBattle,listen:()=>{const card=game?.correction?.card||current()?.card;if(card&&!voice(card.en))notice('系统英语语音不可用。')},
     'listen-context':()=>{const line=current()?.card.example;if(line&&!voice(line))notice('系统英语语音不可用。')},
+    'listen-fact':()=>{const card=game?.correction?.card||game?.wordFact,line=value==='example'?card?.example:card?.en;if(line&&!voice(line))notice('系统英语语音不可用。')},
+    'repeat-misses':()=>{if(game?.over)repeatMisses()},
+    spelling:()=>{const x=current();if(!x||x.dir!=='zh-en')return;game.spelling=!game.spelling;render();if(game.spelling){focusAnswer();if(!voice(x.card.en))notice('系统英语语音不可用，可以切回选择题。')}},
     'next-word':()=>{delete game.correction;render();focusAnswer();if(current()?.useVoice&&!q().practiceQuiet)voice(current().card.en)},
     reveal:()=>playAnswer('查看答案',true),
     choice:()=>playAnswer(value),'next-wave':()=>start('endless',game.wave+1),use:()=>useItem(value),
@@ -598,7 +681,7 @@ out.addEventListener('click',event=>{
   }
   if(action?.startsWith('team-'))team?.act(action.slice(5),value)
   else if(action?.startsWith('shelf-'))shelf?.action(action.slice(6),value)
-  else if(action?.startsWith('plan-'))planner?.act(action.slice(5),value)
+  else if(action?.startsWith('plan-'))planner?.act(action.slice(5),action==='plan-repair'?out.querySelector('#plan-repair-group')?.value:value)
   else actions[action]?.()
 })
 out.addEventListener('submit',event=>{
@@ -617,7 +700,14 @@ out.addEventListener('submit',event=>{
   if(form.id.startsWith('team-'))team?.submit(form.id.slice(5),data)
 })
 out.addEventListener('change',event=>{
+  if(event.target.matches('[data-plan-group]'))planner?.act('group',event.target.value)
   if(event.target.matches('[data-practice-quiet]')){save(state=>state.practiceQuiet=event.target.checked);if(event.target.checked)window.speechSynthesis?.cancel()}
+  if(event.target.matches('[data-dictation-style]')&&Object.prototype.hasOwnProperty.call(dictationStyles,event.target.value)){
+   const draft=out.querySelector('#answer input')?.value
+   save(state=>state.dictationStyle=event.target.value);render()
+   if(draft)out.querySelector('#answer input').value=draft
+   out.querySelector('[data-dictation-style]')?.focus({preventScroll:true})
+  }
   if(event.target.id==='mount-family'){mountFamily=Number(event.target.value);focusShop='';render()}
   if(event.target.id==='scope-book'){save(state=>state.bookScope=event.target.value);render()}
   if(event.target.id==='study-length'){save(state=>state.studyCount=Number(event.target.value));render()}

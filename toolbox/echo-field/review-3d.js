@@ -1,6 +1,8 @@
 import * as T from './review-three.vendor.js?v=2.1.0'
-import {humanoid,creature,quadruped,relic,platform,destroy} from './review-models.js?v=2.2.0'
+import {creature,platform,destroy} from './review-models.js?v=2.2.0'
 import {installRig,animateRig} from './review-rigged.js?v=2.2.0'
+import {jadeAvatar,jadePet,settleAvatar,settlePet} from './review-jade.js?v=2.3.0'
+import {jadeMount,jadeRelic,settleMount} from './review-beasts.js?v=2.3.0'
 
 const bound=(v,min,max)=>Math.max(min,Math.min(max,v))
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -10,6 +12,27 @@ function part(root,geo,material,x,y,z){
 }
 const tone=(h,s,l)=>new T.Color().setHSL((((h||0)%360+360)%360)/360,s,l).convertSRGBToLinear()
 let paving
+let exhibition
+function backdrop(){
+ if(exhibition)return exhibition
+ const raster=document.createElement('canvas');raster.width=512;raster.height=256
+ const ctx=raster.getContext('2d')
+ if(!ctx)return new T.Color(0x263b45)
+ const base=ctx.createLinearGradient(0,0,0,256)
+ base.addColorStop(0,'#1a3442');base.addColorStop(.56,'#527273');base.addColorStop(1,'#233845')
+ ctx.fillStyle=base;ctx.fillRect(0,0,512,256)
+ const light=ctx.createRadialGradient(263,102,9,263,102,211)
+ light.addColorStop(0,'#f9d5ac30');light.addColorStop(1,'#f9d5ac00')
+ ctx.fillStyle=light;ctx.fillRect(0,0,512,256)
+ ctx.lineWidth=1.5;ctx.strokeStyle='#e6c9a030'
+ for(const [x,y] of [[27,42],[67,61],[425,72],[471,103],[26,183],[442,190]]){
+  ctx.beginPath();ctx.moveTo(x-35,y+7);ctx.quadraticCurveTo(x-11,y+9,x-7,y-1)
+  ctx.quadraticCurveTo(x-1,y-19,x+14,y-8);ctx.quadraticCurveTo(x+32,y-15,x+37,y-1)
+  ctx.lineTo(x+54,y-1);ctx.stroke()
+ }
+ exhibition=new T.CanvasTexture(raster);exhibition.colorSpace=T.SRGBColorSpace
+ return exhibition
+}
 function stoneMap(){
  if(paving)return paving
  const surface=document.createElement('canvas');surface.width=surface.height=192
@@ -137,7 +160,7 @@ export function createScene(){
   keeper:{position:[-6.1,0,-3.7],hue:171,gender:'女生'},smith:{position:[5.9,0,-6.4],hue:189,gender:'女生'},
   scribe:{position:[5.4,0,4.4],hue:101,gender:'女生'},portal:{position:[0,0,-9.25]}
  }
- let host,spec,scene,root,floor,player,rival,pet,model,prop,npcs={},marks={},target,targetNpc,rotation,drag,observer,
+ let host,spec,scene,root,floor,player,rival,pet,model,prop,displayHeight=1.1,displayRadius=1.4,npcs={},marks={},target,targetNpc,rotation,drag,observer,
   strike,parry,dodge,flash,lastFrame=0,frame=0,lastWidth=0,lastHeight=0,yaw=.33,lastHud=0
  const particles=[]
  const show=()=>Boolean(host?.isConnected&&canvas.isConnected&&!document.hidden)
@@ -149,7 +172,8 @@ export function createScene(){
   clear();scene=new T.Scene()
   const preview=next.kind==='preview'||next.kind==='pet'
   const hue=next.map?.hue||203
-  scene.background=preview?new T.Color(0x111d2a):tone(hue,.29,.36)
+  scene.background=preview?backdrop():tone(hue,.27,.40)
+  camera.fov=preview?37:48;camera.updateProjectionMatrix()
   scene.fog=preview?null:new T.FogExp2(tone(hue,.29,.36),.039)
   light(scene,next.kind==='battle')
   root=new T.Group();scene.add(root);marks={};npcs={}
@@ -157,36 +181,38 @@ export function createScene(){
   if(preview){
    platform(root)
    const {type,data={},skin}=next.subject||{}
-   model=next.kind==='pet'?quadruped({hue:(skin?.hue||0)+24},true):
-     type==='item'?relic(data):type==='mount'?quadruped(data):type==='skin'?quadruped({hue:(data.hue||0)+24},true):humanoid(data,skin)
-   root.add(model);rotation=.62
-   if(next.kind==='pet'||type==='skin')installRig(model,'pet')
-   else if(type!=='item'&&type!=='mount')installRig(model,'person',data,{skin})
+   model=next.kind==='pet'?jadePet(skin):type==='item'?jadeRelic(data):type==='mount'?jadeMount(data):type==='skin'?jadePet(data):jadeAvatar(data,skin)
+   root.add(model);rotation=type==='mount'?-.51:-.30
+   const box=new T.Box3().setFromObject(model), dim=box.getSize(new T.Vector3())
+   displayHeight=box.getCenter(new T.Vector3()).y
+   displayRadius=Math.hypot(dim.x,dim.z)*.44
+   if(next.kind==='pet'||type==='skin')shadow(model,.59)
+   if(type==='mount')shadow(model,.89)
    if(next.kind==='pet')prop=part(root,new T.IcosahedronGeometry(.16,1),lat(0xffb982,true),.4,.25,1.03)
    return
   }
   floor=terrain(root,next.map||{})
-  player=humanoid(next.avatar,next.skin);root.add(player);shadow(player,.5)
-  installRig(player,'person',next.avatar,{skin:next.skin})
+  player=jadeAvatar(next.avatar,next.skin);root.add(player);shadow(player,.5)
   player.position.set(-.75,0,next.kind==='battle'?2.2:4.5)
   player.rotation.y=Math.PI
   if(next.kind==='battle'){
-   rival=creature(next.enemy||{},next.boss);root.add(rival);shadow(rival,.95)
-   installRig(rival,'foe',next.enemy,{boss:next.boss})
+   const bossSpecies={tide:1,clock:8,frost:3,ember:9,aurora:4}[next.boss]
+   rival=bossSpecies===undefined?creature(next.enemy||{},false):jadeMount({...next.enemy,family:bossSpecies})
+   root.add(rival);shadow(rival,.95)
+   if(!rival.userData.jadeMount)installRig(rival,'foe',next.enemy,{boss:next.boss})
    rival.position.set(.34,0,-1.56)
   }else{
    for(const [id,npc] of Object.entries(waypoints)){
-    const person=id==='portal'?new T.Group():humanoid(npc,{},id)
+    const person=id==='portal'?new T.Group():jadeAvatar(npc,{},id)
     person.position.set(...npc.position)
     root.add(person);npcs[id]=person
-    if(id!=='portal'){shadow(person,.51);installRig(person,'person',npc,{role:id})}
+    if(id!=='portal')shadow(person,.51)
     else {
       const ring=part(person,new T.CylinderGeometry(.71,.71,.035,28),lat(0x9be0d2,true),0,.05,0)
       ring.material.transparent=true;ring.material.opacity=.65
     }
    }
-   pet=quadruped({hue:(next.skin?.hue||0)+24},true);pet.scale.setScalar(.64);pet.position.set(-1.7,0,5.5);root.add(pet)
-   installRig(pet,'pet')
+   pet=jadePet(next.skin);pet.scale.setScalar(.58);pet.position.set(-1.7,0,5.5);root.add(pet)
   }
   yaw=.28
  }
@@ -309,20 +335,16 @@ export function createScene(){
    const f=bound((now-dodge.start)/330,0,1), v=Math.sin(f*Math.PI/2)
    player.position.x=T.MathUtils.lerp(dodge.origin.x,dodge.x,v)
    player.position.z=T.MathUtils.lerp(dodge.origin.z,dodge.z,v)
-   player.userData.rig.rotation.z=Math.sin(f*Math.PI)*.41
-   if(f===1){player.userData.rig.rotation.z=0;dodge=null}
+   if(f===1)dodge=null
   }
   if(strike){
-   const state=strike, f=(now-state.start)/(state.kind==='sweep'?510:620), arm=player.userData.arms[1], staff=player.userData.staff
-   arm.rotation.x=-Math.sin(Math.PI*bound(f,0,1))*1.36
-   arm.rotation.z=-.62+f*.97
-   if(staff)staff.rotation.z=-.32+f*3.42
+   const state=strike, f=(now-state.start)/(state.kind==='sweep'?510:620)
    if(state.kind==='sweep'){
     const surge=Math.sin(Math.PI*bound((f-.16)/.84,0,1))
     player.position.copy(state.origin).lerp(state.end,surge*.58)
    }
    if(f>=.77&&!state.hit){state.hit=true;flash=now;state.finish?.()}
-   if(f>=1){player.userData.arms[1].rotation.z=.105;if(staff)staff.rotation.z=-.17;strike=null}
+   if(f>=1)strike=null
   }
   if(parry){
    const a=parry,f=(now-a.start)/1080
@@ -349,36 +371,36 @@ export function createScene(){
   if(model){
    const sleep=spec.kind==='pet'&&spec.pet?.action==='sleep'&&spec.pet.until>Date.now()
    const recent=spec.kind==='pet'&&Date.now()-(spec.pet?.at||0)<3600
-   if(!drag&&!spec.compact&&!reduced.matches)rotation+=dt*.34
+   if(!drag&&!spec.compact&&!reduced.matches)rotation+=dt*.24
    model.rotation.y=rotation
    const rig=model.userData
-   animateRig(model,sleep?'sleep':recent&&spec.pet.action==='play'?'play':recent&&spec.pet.action==='feed'?'feed':'idle',dt)
-   if(rig.rig && spec.kind==='pet'){
-    rig.rig.position.y=sleep?-.16:recent&&spec.pet.action==='play'?Math.abs(Math.sin(now*.011))*.32:Math.sin(now*.004)*.023
-    rig.rig.rotation.z=sleep?.44:recent&&spec.pet.action==='groom'?Math.sin(now*.009)*.16:0
-    rig.tail.rotation.y=sleep?-.8:Math.sin(now*(recent?.012:.005))*(recent?.57:.20)
-    rig.head.rotation.x=sleep?.36:recent&&spec.pet.action==='feed'?Math.sin(now*.013)*.20:0
+   if(rig.jadePet)settlePet(model,sleep?'sleep':recent?spec.pet.action:'idle',now/1000,recent)
+   if(rig.jadeMount)settleMount(model,now/1000)
+   if(rig.jadeAvatar)settleAvatar(model,now/1000,dt)
+   if(prop){
     prop.visible=recent && (spec.pet.action==='play'||spec.pet.action==='feed')
     if(prop.visible){prop.position.y=spec.pet.action==='play'?.19+Math.abs(Math.sin(now*.008))*.67:.21;prop.rotation.z=now*.005}
    }
-   camera.position.set(3.8,2.49,4.46);camera.lookAt(0,.97,0)
+   const dolly=Math.max(rig.jadePet?3.12:4.19,displayRadius/(.34*Math.max(.64,camera.aspect)))
+   camera.position.set(dolly*.24,displayHeight+dolly*.24,dolly*.96)
+   camera.lookAt(0,displayHeight,0)
   }else{
    const speed=!strike&&!dodge?walking(dt):0
-   animateActor(player,now,speed)
-   const travel=strike?(strike.kind==='sweep'?0.51:0.62):dodge?0.33:undefined
-   animateRig(player,strike?strike.kind:dodge?'dodge':speed?'walk':'idle',dt,travel)
+   const actionState=strike?{name:strike.kind,phase:(now-strike.start)/(strike.kind==='sweep'?510:620)}:
+    dodge?{name:'dodge',phase:(now-dodge.start)/330}:null
+   settleAvatar(player,now/1000,dt,speed,actionState)
    if(rival){
     rival.rotation.y=Math.atan2(player.position.x-rival.position.x,player.position.z-rival.position.z)
-    animateActor(rival,now)
+    if(rival.userData.jadeMount)settleMount(rival,now/1000)
+    else animateActor(rival,now)
     const leap=parry&&(now-parry.start)>320
     animateRig(rival,leap?'counter':flash?'hurt':'idle',dt,leap?0.76:undefined)
     battle(now)
    }else if(pet){
     const vector=projection.set(player.position.x-.8,0,player.position.z+.92)
-    pet.position.lerp(vector,Math.min(dt*3.4,.19));pet.userData.tail.rotation.y=Math.sin(now*.008)*.29
-    animateActor(pet,now)
-    animateRig(pet,flat(vector,pet.position)>.34?'walk':'idle',dt)
-    for(const actor of Object.values(npcs))animateRig(actor,'idle',dt)
+    pet.position.lerp(vector,Math.min(dt*3.4,.19))
+    settlePet(pet,'idle',now/1000,false)
+    for(const actor of Object.values(npcs))settleAvatar(actor,now/1000,dt)
    }
    focus.set(player.position.x*.86,1.20,player.position.z*.88-.67)
    const battleView=spec.kind==='battle'
@@ -387,8 +409,8 @@ export function createScene(){
    camera.position.lerp(projection,lastFrame&&camera.position.length()>1?.14:1);camera.lookAt(focus)
    camera.updateMatrixWorld()
    if(now-lastHud>115&&rival){
-    host.dataset.heroRig=player.userData.motion?.key||''
-    host.dataset.foeRig=rival.userData.motion?.key||''
+    host.dataset.heroRig='jade'
+    host.dataset.foeRig=rival.userData.motion?.key||(rival.userData.jadeMount?'legend':'')
    }
    if(now-lastHud>115){
     for(const [id,node] of Object.entries(marks)){
