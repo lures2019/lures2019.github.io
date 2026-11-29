@@ -29,7 +29,7 @@ export function libraryView({items,settings,favorites,privateButton,privateConne
     (settings.year==='all' || item.examOrigin==='local' && period(item)===settings.year) &&
     (settings.kind!=='fav' || favorites[item.id]))
   const html = '<div class="headrow"><div><h1 class="page-title">考试听力</h1><p class="page-sub">'+e(boards[board][1])+'</p></div>'+
-    '<div class="actions">'+(privateButton?'<button class="btn outline" data-action="private-open">'+(privateConnected?'私人听力已连接':'私人听力')+'</button>':'')+
+    '<div class="actions"><a class="btn outline" href="workshop.html">学习工作台</a>'+(privateButton?'<button class="btn outline" data-action="private-open">'+(privateConnected?'私人听力已连接':'私人听力')+'</button>':'')+
     '<button class="btn outline" data-action="exam-import">导入单份音频</button><button class="btn primary" data-action="exam-batch">批量导入音频和字幕</button></div></div>'+
     '<div class="actions exam-tabs" aria-label="考试类型">'+Object.entries(boards).map(([k,value])=>
     '<button class="btn '+(k===board?'primary':'outline')+'" data-action="exam-board" data-key="'+k+'" aria-pressed="'+(k===board)+'">'+e(value[0])+'</button>'
@@ -55,4 +55,3 @@ function card(item,favorite) {
     '<button class="btn quiet" data-action="exam-favorite" data-key="'+e(item.id)+'" aria-pressed="'+Boolean(favorite)+'">'+
     (favorite?'已收藏':'收藏')+'</button></div></article>'
 }
-
