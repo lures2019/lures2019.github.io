@@ -1,11 +1,12 @@
 const DICTIONARY = new Map()
 const WORD = /[A-Za-z]+(?:['’][A-Za-z]+)?/g
 const HAN = /[\u3400-\u9fff]/
+const BASIC_FORMS = 'a an the i me my mine we us our ours you your yours he him his she her hers it its they them their theirs who whom whose this that these those am is are be been being was were have has had having do does did done doing can could may might will would shall should must to of for from with without and or but if as than then there at on into in by about yes no not sat went got made ran test tests'.split(' ')
 
 const examples = {
-  bank:[['河岸 河边','We sat on the bank of the river.','我们坐在河岸上。'],['银行','I went to the bank after school.','放学后我去了银行。']],
-  light:[['轻的 轻便','This bag is light and easy to carry.','这个包很轻，容易拿。'],['光 光线','There is enough light to read.','光线足够看书。'],['灯 电灯','Please turn on the light.','请开灯。'],['点燃','Can you light the fire?','你能把火点起来吗？']],
-  practice:[['练习 练 训练','I practice English every day.','我每天练习英语。'],['实践 惯例','This is a common practice at school.','这是学校里常见的做法。']],
+  bank:[['河岸 河边','We sat on the river bank.','我们坐在河岸上。'],['银行','I went to the bank after school.','放学后我去了银行。']],
+  light:[['轻的 轻便','This bag is light.','这个包很轻。'],['光 光线','There is enough light to read.','光线足够看书。'],['灯 电灯','Please turn on the light.','请开灯。'],['点燃','Can you light the fire?','你能把火点起来吗？']],
+  practice:[['练习 练 训练','I need more practice before the test.','考试前我需要多练习。'],['实践 惯例','This is a common practice at school.','这是学校里常见的做法。']],
   record:[['记录 记下','Please record what you see.','请记录你看到的内容。'],['录音 录制','We will record the song tomorrow.','我们明天会录这首歌。'],['纪录','She broke the school record.','她打破了学校纪录。']],
   present:[['礼物','I got a present from my sister.','我收到了姐姐送的礼物。'],['出席 在场','Everyone was present at the meeting.','大家都出席了会议。'],['目前 现在','At present, she lives in London.','目前她住在伦敦。'],['展示 介绍','I will present my idea to the class.','我会向全班介绍我的想法。']],
   fair:[['公平 公正','The rules are fair to everyone.','这些规则对大家都公平。'],['集市 展销','We went to the school fair.','我们去参加了学校的集市。']],
@@ -73,13 +74,26 @@ export async function lookup(word) {
 const compact = s => s.replace(/[^\u3400-\u9fff]/g,'')
 const glosses = s => s.split(/[^\u3400-\u9fff]+/).map(compact).filter(Boolean).sort((a,b)=>b.length-a.length)
 
-function findExample(word, meaning, bank) {
+function findExamples(word, meaning, bank) {
   const choices = examples[word] || []
-  if (!meaning) return choices[0]
+  if (!meaning) return [...choices,...(bank[word] || [])]
   const terms = glosses(meaning)
-  const curated = choices.find(([s])=>s.split(' ').some(gloss=>terms.some(term=>term.includes(gloss) || gloss.includes(term))))
-  if (curated) return curated
-  return (bank[word] || []).find(([, ,zh])=>terms.some(term=>term.length>1 && compact(zh).includes(term)))
+  const curated = choices.filter(([s])=>s.split(' ').some(gloss=>terms.some(term=>term.includes(gloss) || gloss.includes(term))))
+  return [...curated,...(bank[word] || []).filter(([, ,zh])=>terms.some(term=>term.length>1 && compact(zh).includes(term))) ]
+}
+
+const ipa = value => (value || '').replaceAll("'",'ˈ').replaceAll(':','ː').replaceAll('ai','aɪ').replaceAll('ei','eɪ')
+
+async function simpleExample(sample, word, common) {
+  if (!sample) return null
+  const tokens=new Set((sample[1].match(WORD)||[]).map(key=>key.toLowerCase().replaceAll('’',"'")))
+  const difficult=[...tokens].filter(key=>key!==word && !common.has(key))
+  if (difficult.length>1) return null
+  if (!difficult.length) return {sentence:sample[1],translation:sample[2],difficult:''}
+  const key=difficult[0]
+  const value=(await lookup(key))?.[1]?.[0]
+  if (!value || !HAN.test(value)) return null
+  return {sentence:sample[1],translation:sample[2],difficult:key+'　'+value.split(/[；;]/)[0]}
 }
 
 async function onDeviceExample(word,meaning) {
@@ -103,23 +117,22 @@ export async function prepareVocabulary(input) {
     fetch('./data/workshop-gaokao.json').then(r=>r.ok?r.json():[]).catch(()=>[]),
     fetch('./data/workshop-examples.json').then(r=>r.ok?r.json():{}).catch(()=>({})),
   ])
-  const common=new Set(standard)
+  const common=new Set([...standard,...BASIC_FORMS])
   const output=[]
   for (const row of input) {
     const word=row.word.toLowerCase().replaceAll('’',"'")
     const dictionary=await lookup(word)
     const sense=row.meaning || (dictionary?.[1]?.[0] || '').replace(/^[\w. ]+\s+(?=[\u3400-\u9fff])/,'').split(/[，,;；]/)[0]
-    const sample=findExample(word,row.meaning || sense,bank) || (!row.meaning && (examples[word]?.[0] || bank[word]?.[0])) || await onDeviceExample(word,sense)
-    const tokens=[...new Set((sample?.[1]?.match(WORD)||[]).map(w=>w.toLowerCase()))]
-    const difficult=common.size?tokens.filter(key=>key!==word && !common.has(key)):[]
-    const avoid=Boolean(difficult.length>1)
-    const notes=[]
-    if (!avoid) for(const key of difficult){
-      const value=(await lookup(key))?.[1]?.[0]
-      if(value && HAN.test(value))notes.push(key+'　'+value.split(/[；;]/)[0])
+    const sampleChoices=findExamples(word,row.meaning || sense,bank)
+    if (!row.meaning && !sampleChoices.length) sampleChoices.push(...findExamples(word,'',bank))
+    let sample
+    for (const choice of sampleChoices) {
+      sample=await simpleExample(choice,word,common)
+      if (sample) break
     }
-    output.push({word:row.word,ipa:dictionary?.[0] || '',meaning:sense,sentence:avoid?'':sample?.[1] || '',
-      translation:avoid?'':sample?.[2] || '',difficult:notes.join('；')})
+    sample ||= await simpleExample(await onDeviceExample(word,sense),word,common)
+    output.push({word:row.word,ipa:ipa(dictionary?.[0]),meaning:sense,
+      ...sample || {sentence:'',translation:'',difficult:''}})
   }
   return output
 }
