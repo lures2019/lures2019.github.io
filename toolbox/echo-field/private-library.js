@@ -7,8 +7,12 @@ const encoding = new TextEncoder()
 
 export const mobileStudy = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent) || Boolean(window.EchoAndroid)
 export const ownerAccess = () => !mobileStudy && location.origin === origin ? sessionStorage.getItem('treehouse-vault-session') : ''
-export const studyAccess = () => sessionStorage.getItem(keyName) || ownerAccess()
-export const forgetStudyKey = () => sessionStorage.removeItem(keyName)
+const keyStore = () => mobileStudy ? localStorage : sessionStorage
+export function studyAccess() {
+  try { return keyStore().getItem(keyName) || sessionStorage.getItem(keyName) || ownerAccess() }
+  catch { return ownerAccess() }
+}
+export const forgetStudyKey = () => { keyStore().removeItem(keyName); sessionStorage.removeItem(keyName) }
 
 const url64 = bytes => btoa(Array.from(bytes, v=>String.fromCharCode(v)).join('')).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 
@@ -50,7 +54,7 @@ export async function unlockPrivate(raw) {
   const key=raw.trim()
   if (!/^EF1-[0-9a-z]{7,12}\.[\w-]{43}$/.test(key)) throw new Error('请输入电脑上生成的完整密钥。')
   const rows = await privateCatalog(key)
-  sessionStorage.setItem(keyName,key)
+  try { keyStore().setItem(keyName,key) } catch { sessionStorage.setItem(keyName,key) }
   return rows
 }
 
@@ -66,6 +70,9 @@ export async function privateAudio(id) {
   return {blob:await response.blob()}
 }
 export const privateCaptions = async id => (await request('echo/captions/'+encodeURIComponent(id),studyAccess())).json()
+export const savePrivateReview = (id,rows) => request('echo/captions/'+encodeURIComponent(id),ownerAccess(), {
+  method:'PUT', headers:{'Content-Type':'application/json','X-Echo-Metadata':'reviewed'}, body:JSON.stringify(rows)
+})
 
 async function audioMime(file) {
   const header = new Uint8Array(await file.slice(0,12).arrayBuffer())

@@ -8,7 +8,7 @@
   <title>学习工作台 · 回声岛</title>
   <link rel="icon" href="mark.svg">
   <link rel="stylesheet" href="workshop.css?v=1.0.0">
-  <script type="module" src="workshop.js?v=1.7.1"></script>
+  <script type="module" src="workshop.js?v=2.0.0"></script>
 </head>
 <body>
   <header class="mast">
@@ -20,6 +20,7 @@
       <button data-tab="words" aria-pressed="true">词汇与听写</button>
       <button data-tab="reader" aria-pressed="false">截图转朗读</button>
       <button data-tab="gallery" aria-pressed="false">公开作品</button>
+      <a class="workshop-study" href="review.html#study">复习与听写</a>
     </nav>
     <section id="words" class="panes">
       <div class="panel">
@@ -37,7 +38,7 @@
           <label>英式语速<select id="word-speed"><option value=".8">0.8×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option></select></label>
           <label>每遍停顿<select id="word-gap"><option value="2">2 秒</option><option value="3" selected>3 秒</option><option value="5">5 秒</option><option value="8">8 秒</option></select></label>
         </div>
-        <div class="actions"><button id="export-pdf" class="primary" disabled>下载 A4 PDF</button><button id="export-dictation" disabled>下载听写音频</button></div>
+        <div class="actions"><button id="export-pdf" class="primary" disabled>下载 A4 PDF</button><button id="export-dictation" disabled>下载听写音频</button><button id="save-review-words" disabled>加入生词本</button></div>
       </div>
     </section>
     <section id="reader" class="panes" hidden>
