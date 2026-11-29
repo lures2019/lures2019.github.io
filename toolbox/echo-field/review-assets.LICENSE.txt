@@ -1,0 +1,6 @@
+3D characters and creature bases are by Quaternius under CC0 1.0 Universal.
+https://quaternius.com/packs/rpgcharacters.html
+https://quaternius.com/packs/ultimatemonsters.html
+https://creativecommons.org/publicdomain/zero/1.0/
+Echo Field selects and repacks the original animation clips and adapts lighting/colors.
+The Three.js GLTF loader and companion utilities are distributed under the existing review-three.LICENSE.txt.

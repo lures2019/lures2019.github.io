@@ -8,7 +8,7 @@ const minimap=()=>'<div class="minimap" role="group" aria-label="航线地图"><
  ['one','keeper','港口向导'],['two','smith','船长'],['three','scribe','档案馆'],['gate','portal','出航传送门']
  ].map(([place,id,name])=>click('', 'approach',id,'class="map-node '+place+'" aria-label="导航到'+name+'" title="'+name+'"')).join('')+'<i data-map-player></i></div>'
 
-export function worldFrame({scene,title,people,battle}){
+export function worldFrame({scene,title,people,battle,phase}){
  const markers=people?.map(p=>'<button type="button" data-marker="'+p.id+'" data-action="approach" data-value="'+p.id+'">'+esc(p.name)+'</button>').join('')||''
  return '<section class="worldFrame '+(battle?'battleFrame':'lobbyFrame')+'"><div class="worldTitle"><span class="submark">'+(battle?'实战演习':'探索营地')+'</span>'+
   '<h2>'+esc(title||scene.name)+'</h2><small>'+esc(scene.detail||'')+'</small></div><div class="worldSurface" data-scene>'+
@@ -16,7 +16,7 @@ export function worldFrame({scene,title,people,battle}){
   '<div class="worldOverlay">'+(people?minimap():'<span class="rangeReadout" data-range>锁定距离</span>')+click('复位视角','reset-view','','class="resetView"')+
   '<div class="gameControls">'+navPad()+(battle?'<div class="attackStrip" aria-label="战斗动作">'+
     click('<b>旋斩</b><small>近战 · Q</small>','attack','sweep')+click('<b>潮汐术</b><small>远程 · E</small>','attack','cast')+
-    click('<b>闪避</b><small>空格</small>','evade','','class="evade"')+'</div>':
+    click('<b>闪避</b><small>空格</small>','evade','','class="evade"'+(phase==='danger'?' aria-describedby="feedback"':''))+'</div>':
     '<div class="interactStrip">'+click('附近互动 · F','interact')+'</div>')+'</div></div></section>'
 }
 export function previewFrame(kind='model'){
@@ -26,7 +26,7 @@ export function director(){
  let canvas=null, pending, failed=false, lastHost
  async function prepare(){
   if(canvas||failed)return canvas
-  pending ||= import('./review-3d.js?v=2.1.0').then(({createScene})=>{canvas=createScene();return canvas}).catch(()=>{failed=true;return null})
+  pending ||= import('./review-3d.js?v=2.2.0').then(({createScene})=>{canvas=createScene();return canvas}).catch(()=>{failed=true;return null})
   return pending
  }
  function mount(host,spec){

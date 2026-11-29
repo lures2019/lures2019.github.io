@@ -233,7 +233,12 @@ export function platform(parent){
 }
 export function destroy(root){
  const materials=new Set()
- root.traverse(o=>{if(o.material)materials.add(o.material);if(o.geometry&&!Object.values(kit).includes(o.geometry))o.geometry.dispose()})
+ root.traverse(o=>{
+  o.userData.disposed=true
+  if(o.userData.motion){o.userData.motion.mixer.stopAllAction();o.userData.motion.mixer.uncacheRoot(o.userData.motion.mixer.getRoot())}
+  if(o.material&&!o.userData.sharedModelMaterial)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)
+  if(o.geometry&&!o.userData.sharedModelGeometry&&!Object.values(kit).includes(o.geometry))o.geometry.dispose()
+ })
  for(const o of materials)o.dispose()
 }
 

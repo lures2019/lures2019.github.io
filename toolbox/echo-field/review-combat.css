@@ -1,0 +1,48 @@
+.battleTop{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:18px 0 14px}
+.battleTop h1{margin:0;font-size:clamp(1.6rem,3.2vw,2.65rem);letter-spacing:.04em}
+.battleTop p{margin:4px 0 0;color:#a9c4c7}
+.battleStatus{flex:none;border:1px solid #46616e;border-radius:999px;background:#172933;color:#c5d7dc;padding:7px 12px;font-size:.84rem;font-weight:650}
+.battleStatus.armed{background:#24493f;border-color:#557c69;color:#e1f5ce}
+.battleStatus.danger{background:#542b2c;border-color:#a66759;color:#ffe4da}
+.combatLayout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(285px,.85fr);gap:18px;align-items:start}
+.battleViewport{position:relative;border-radius:18px;box-shadow:0 15px 43px #060d1599;overflow:hidden}
+.battleViewport .battleFrame{height:clamp(392px,56vh,610px);border:1px solid #5a7275;border-radius:18px}
+.battleViewport .worldTitle{display:none}
+.battleViewport .rangeReadout{top:65px;right:13px}
+.battleViewport .resetView{top:101px;right:13px}
+.battleViewport .combatHud{z-index:4;top:12px;bottom:auto;left:12px;right:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0;background:none;pointer-events:none}
+.battleViewport .combatHud>div{display:grid;gap:5px;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid #9cc8c735;background:#0c1a24df}
+.battleViewport .combatHud label{display:flex;gap:4px;align-items:center;justify-content:space-between;font-size:.77rem;line-height:1.25;color:#f2efdf}
+.battleViewport .combatHud label b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.battleViewport .combatHud label span{white-space:nowrap;color:#c7dddd}
+.battleViewport progress{width:100%;height:6px;background:#21343e;border-radius:10px}
+.battleViewport #player-life{accent-color:#70d6b0}.battleViewport #monster-life{accent-color:#ed886d}
+.battleViewport[data-phase=armed] .attackStrip button:not(.evade){border-color:#b4cf9b;background:#28524a;box-shadow:0 0 14px #71c2a240}
+.battleViewport[data-phase=danger] .worldSurface:after{content:"";position:absolute;z-index:2;inset:0;pointer-events:none;box-shadow:inset 0 0 55px #ee513567}
+.combatLayout .battlePrompt{min-width:0;background:linear-gradient(160deg,#263c47,#13222d 74%);border:1px solid #546b71;border-radius:17px;padding:18px;box-shadow:0 14px 32px #070d1580}
+.battlePrompt[data-phase=danger]{border-color:#a96b57}.battlePrompt[data-phase=armed]{border-color:#78a088}
+.battlePrompt .prompt{overflow-wrap:anywhere;color:#f8ead0;font-size:clamp(1.46rem,3vw,2.15rem);margin:22px 0 14px}
+.battlePrompt .contextLine{line-height:1.55}
+.battlePrompt .feedback:empty{display:none}
+.battlePrompt .answer{display:grid;grid-template-columns:minmax(0,1fr) auto}
+.battlePrompt .answer input{width:100%;min-width:0}
+.soloPractice{grid-template-columns:minmax(0,680px)}
+.planDue{display:flex;align-items:center;flex-wrap:wrap;gap:9px 12px;margin-top:14px;padding-top:11px;border-top:1px solid #53635a}
+.planDue p{margin:0}.quietToggle{display:flex;align-items:center;gap:7px;min-height:36px;color:#c3dbd8;font-size:.87rem}
+.quietToggle input{width:1rem;height:1rem;accent-color:#82d3b0}
+.practiceCorrection{max-width:720px}
+.correctionPair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.correctionPair>div{border:1px solid #566670;background:#152733;border-radius:10px;padding:10px 12px;overflow-wrap:anywhere}
+.correctionPair>div:last-child{border-color:#6d8a72}
+.correctionPair p{margin:6px 0;font-size:1.15rem;color:#f2efe4}
+@media(max-width:770px){
+ .combatLayout{grid-template-columns:1fr;gap:10px}
+ .battleViewport .battleFrame{height:clamp(290px,43vh,406px)}
+ .battleTop{margin:9px 0}
+ .battleViewport .combatHud{left:7px;right:7px;top:7px;gap:5px}
+ .battleViewport .combatHud>div{padding:6px}
+ .battleViewport .rangeReadout{right:8px;top:49px}
+ .battleViewport .resetView{right:8px;top:80px}
+}
+@media(max-width:660px){.planToday{grid-row:1}.combatLayout .battlePrompt{padding:13px}}
+@media(prefers-reduced-motion:reduce){.combatLayout *{transition:none!important;animation:none!important}}

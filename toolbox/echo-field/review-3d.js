@@ -1,5 +1,6 @@
 import * as T from './review-three.vendor.js?v=2.1.0'
-import {humanoid,creature,quadruped,relic,platform,destroy} from './review-models.js?v=2.1.0'
+import {humanoid,creature,quadruped,relic,platform,destroy} from './review-models.js?v=2.2.0'
+import {installRig,animateRig} from './review-rigged.js?v=2.2.0'
 
 const bound=(v,min,max)=>Math.max(min,Math.min(max,v))
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -123,6 +124,7 @@ function effect(color,type){
 }
 export function createScene(){
  const touch=matchMedia('(pointer:coarse)').matches
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const renderer=new T.WebGLRenderer({antialias:!touch,alpha:false,powerPreference:'low-power'})
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18
  renderer.outputColorSpace=T.SRGBColorSpace
@@ -158,28 +160,33 @@ export function createScene(){
    model=next.kind==='pet'?quadruped({hue:(skin?.hue||0)+24},true):
      type==='item'?relic(data):type==='mount'?quadruped(data):type==='skin'?quadruped({hue:(data.hue||0)+24},true):humanoid(data,skin)
    root.add(model);rotation=.62
+   if(next.kind==='pet'||type==='skin')installRig(model,'pet')
+   else if(type!=='item'&&type!=='mount')installRig(model,'person',data,{skin})
    if(next.kind==='pet')prop=part(root,new T.IcosahedronGeometry(.16,1),lat(0xffb982,true),.4,.25,1.03)
    return
   }
   floor=terrain(root,next.map||{})
   player=humanoid(next.avatar,next.skin);root.add(player);shadow(player,.5)
+  installRig(player,'person',next.avatar,{skin:next.skin})
   player.position.set(-.75,0,next.kind==='battle'?2.2:4.5)
   player.rotation.y=Math.PI
   if(next.kind==='battle'){
    rival=creature(next.enemy||{},next.boss);root.add(rival);shadow(rival,.95)
+   installRig(rival,'foe',next.enemy,{boss:next.boss})
    rival.position.set(.34,0,-1.56)
   }else{
    for(const [id,npc] of Object.entries(waypoints)){
     const person=id==='portal'?new T.Group():humanoid(npc,{},id)
     person.position.set(...npc.position)
     root.add(person);npcs[id]=person
-    if(id!=='portal')shadow(person,.51)
+    if(id!=='portal'){shadow(person,.51);installRig(person,'person',npc,{role:id})}
     else {
       const ring=part(person,new T.CylinderGeometry(.71,.71,.035,28),lat(0x9be0d2,true),0,.05,0)
       ring.material.transparent=true;ring.material.opacity=.65
     }
    }
    pet=quadruped({hue:(next.skin?.hue||0)+24},true);pet.scale.setScalar(.64);pet.position.set(-1.7,0,5.5);root.add(pet)
+   installRig(pet,'pet')
   }
   yaw=.28
  }
@@ -237,7 +244,7 @@ export function createScene(){
   const origin=rival.position.clone(), end=player.position.clone()
   const area=effect(0xf84b36,'enemy');area.position.copy(end);area.position.y=.05;root.add(area)
   const start=performance.now()
-  particles.push({node:area,start,type:'enemy',origin:end,angle:0,life:850})
+  particles.push({node:area,start,type:'enemy',origin:end,angle:0,life:1080})
   parry={origin,end,start,finish}
   return true
  }
@@ -293,7 +300,8 @@ export function createScene(){
   const speed=spec.kind==='battle'?4.4:5.32
   player.position.x=bound(player.position.x+dx/length*speed*dt,-11.1,11.1)
   player.position.z=bound(player.position.z+dz/length*speed*dt,-11.0,10.8)
-  player.rotation.y=Math.atan2(dx,dz)
+  const angle=Math.atan2(dx,dz)-player.rotation.y
+  player.rotation.y+=Math.atan2(Math.sin(angle),Math.cos(angle))*Math.min(1,dt*18)
   return 1
  }
  function battle(now){
@@ -309,12 +317,15 @@ export function createScene(){
    arm.rotation.x=-Math.sin(Math.PI*bound(f,0,1))*1.36
    arm.rotation.z=-.62+f*.97
    if(staff)staff.rotation.z=-.32+f*3.42
-   if(state.kind==='sweep')player.position.copy(state.origin).lerp(state.end,Math.sin(bound(f,0,1)*Math.PI)*.53)
+   if(state.kind==='sweep'){
+    const surge=Math.sin(Math.PI*bound((f-.16)/.84,0,1))
+    player.position.copy(state.origin).lerp(state.end,surge*.58)
+   }
    if(f>=.77&&!state.hit){state.hit=true;flash=now;state.finish?.()}
    if(f>=1){player.userData.arms[1].rotation.z=.105;if(staff)staff.rotation.z=-.17;strike=null}
   }
   if(parry){
-   const a=parry,f=(now-a.start)/840
+   const a=parry,f=(now-a.start)/1080
    const leap=Math.sin(Math.PI*bound((f-.32)*1.47,0,1))
    rival.position.copy(a.origin).lerp(a.end,leap*.72);rival.userData.rig.position.y=leap*.48
    if(f>=.68&&!a.hit){
@@ -338,9 +349,10 @@ export function createScene(){
   if(model){
    const sleep=spec.kind==='pet'&&spec.pet?.action==='sleep'&&spec.pet.until>Date.now()
    const recent=spec.kind==='pet'&&Date.now()-(spec.pet?.at||0)<3600
-   if(!drag&&!spec.compact)rotation+=dt*.41
+   if(!drag&&!spec.compact&&!reduced.matches)rotation+=dt*.34
    model.rotation.y=rotation
    const rig=model.userData
+   animateRig(model,sleep?'sleep':recent&&spec.pet.action==='play'?'play':recent&&spec.pet.action==='feed'?'feed':'idle',dt)
    if(rig.rig && spec.kind==='pet'){
     rig.rig.position.y=sleep?-.16:recent&&spec.pet.action==='play'?Math.abs(Math.sin(now*.011))*.32:Math.sin(now*.004)*.023
     rig.rig.rotation.z=sleep?.44:recent&&spec.pet.action==='groom'?Math.sin(now*.009)*.16:0
@@ -353,20 +365,31 @@ export function createScene(){
   }else{
    const speed=!strike&&!dodge?walking(dt):0
    animateActor(player,now,speed)
+   const travel=strike?(strike.kind==='sweep'?0.51:0.62):dodge?0.33:undefined
+   animateRig(player,strike?strike.kind:dodge?'dodge':speed?'walk':'idle',dt,travel)
    if(rival){
     rival.rotation.y=Math.atan2(player.position.x-rival.position.x,player.position.z-rival.position.z)
     animateActor(rival,now)
+    const leap=parry&&(now-parry.start)>320
+    animateRig(rival,leap?'counter':flash?'hurt':'idle',dt,leap?0.76:undefined)
     battle(now)
    }else if(pet){
     const vector=projection.set(player.position.x-.8,0,player.position.z+.92)
     pet.position.lerp(vector,Math.min(dt*3.4,.19));pet.userData.tail.rotation.y=Math.sin(now*.008)*.29
     animateActor(pet,now)
+    animateRig(pet,flat(vector,pet.position)>.34?'walk':'idle',dt)
+    for(const actor of Object.values(npcs))animateRig(actor,'idle',dt)
    }
-   focus.set(player.position.x*.86,1.04,player.position.z*.90-.72)
+   focus.set(player.position.x*.86,1.20,player.position.z*.88-.67)
    const battleView=spec.kind==='battle'
-   projection.set(focus.x+Math.sin(yaw)*(battleView?6.40:9),battleView?4.32:7.0,focus.z+Math.cos(yaw)*(battleView?6.49:9.8))
+   const attackPush=battleView&&!reduced.matches&&!spec.compact&&strike?Math.sin(Math.PI*bound((now-strike.start)/580,0,1))*.74:0
+   projection.set(focus.x+Math.sin(yaw)*(battleView?6.70:9),battleView?3.72-attackPush*.18:7.0,focus.z+Math.cos(yaw)*(battleView?6.3-attackPush:9.8))
    camera.position.lerp(projection,lastFrame&&camera.position.length()>1?.14:1);camera.lookAt(focus)
    camera.updateMatrixWorld()
+   if(now-lastHud>115&&rival){
+    host.dataset.heroRig=player.userData.motion?.key||''
+    host.dataset.foeRig=rival.userData.motion?.key||''
+   }
    if(now-lastHud>115){
     for(const [id,node] of Object.entries(marks)){
      const actor=npcs[id];if(!actor)continue
