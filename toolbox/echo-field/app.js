@@ -77,6 +77,15 @@ const json = (path, timeout = 12000) => fetch(path, {signal:signal(timeout)}).th
 function persist() {
   try { localStorage.setItem(storageKey, JSON.stringify(s)) } catch { toast('本机存储空间不足，当前改动可能无法保存。') }
 }
+function refreshStudyState() {
+  const updated=readState()
+  s.books=updated.books
+  s.events=updated.events
+  s.reviewQuest=updated.reviewQuest
+  if (['books','home','plan'].includes(route()[0] || 'home') && !modal.open) render()
+}
+window.addEventListener('storage',event=>{if(event.key===storageKey)refreshStudyState()})
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshStudyState()})
 let toastTimer = 0
 function toast(message) {
   $('toast').textContent = message
