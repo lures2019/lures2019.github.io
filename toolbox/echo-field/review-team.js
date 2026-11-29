@@ -1,7 +1,23 @@
 import {escape as esc} from './core.js?v=1.5.0'
 
 const modes={duo:'双人合作',couple:'情侣同行',family:'亲子陪练'}
-const button=(label,action)=>'<button type="button" data-action="team-'+action+'">'+label+'</button>'
+const button=(label,action,value='')=>'<button type="button" data-action="team-'+action+'" data-value="'+esc(value)+'">'+label+'</button>'
+const stories={date:['约会','你们沿着灯塔边的旧路散步，记下了新的共同回忆。'],marriage:['举行婚礼','灯海亮起，你们在港口互相许下承诺。'],private:['共度亲密夜晚','窗灯渐暗，你们度过了一个只属于彼此的夜晚。'],family:['计划组成家庭','你们决定开启家庭故事，明天可以继续下一章。'],welcome:['迎接孩子','摇篮备好了，你们一起迎来了家庭的新成员。'],home:['共同安排家务','你们分担了日常事务，给彼此留出了学习和休息时间。']}
+function couple(rel){
+ const proposals=['date','home']
+ if(rel.bothAdult){
+  if(!rel.married&&rel.bond>=8)proposals.push('marriage')
+  if(rel.married&&rel.bond>=20)proposals.push('private')
+  if(rel.married&&rel.bond>=25&&!rel.family)proposals.push('family')
+  if(rel.canWelcome)proposals.push('welcome')
+ }
+ const pending=rel.pending
+ const actions=pending?(pending.mine?'<p>等待对方确认 '+esc(stories[pending.kind][0])+'</p>':button('同意 '+stories[pending.kind][0],'relationship','accept:'+pending.kind))+button('取消邀请','relationship','cancel'):
+   proposals.filter(key=>!rel.used.includes(key)).map(key=>button(stories[key][0],'relationship','propose:'+key)).join('')
+ return '<section class="panel coupleSuite"><div class="spread"><h2>海湾小屋</h2><span class="pill">'+(rel.married?'已结婚':'情侣同行')+' · 亲密度 '+rel.bond+' / 100</span></div><progress aria-label="亲密度" value="'+rel.bond+'" max="100"></progress>'+
+  (rel.event?'<p>'+esc(stories[rel.event][1])+'</p>':'<p>先从约会和共同安排家务开始，两个人分别确认每段故事。</p>')+(rel.family==='child'?'<p class="good">家庭故事 · 共同养育</p>':rel.family==='planned'?'<p>家庭故事 · 期待新的成员</p>':'')+
+  '<div class="actions">'+actions+(!rel.adult?button('成人剧情确认','relationship','adult'):rel.bothAdult?'':'<small>等待对方自行确认成人剧情。</small>')+'</div></section>'
+}
 export function createTeam(api,{cards,notice,render,voice,artStyle}){
   let room=null, timer, polling=false, lastSignal=0, peer, mic, pendingOffer, incoming=[], audio, fingerprint='', visible=false
   const request=(action,data={})=>api.request('team','POST',{action,code:room?.code,...data})
@@ -31,7 +47,7 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
       }
       if(signal.kind==='ice'){if(peer?.remoteDescription)await peer.addIceCandidate(signal.payload).catch(()=>{});else incoming.push(signal.payload)}
     }
-    const mark=JSON.stringify([next.code,next.paired,next.index,next.feedback,next.note,next.scores,Boolean(pendingOffer),peer?.connectionState])
+    const mark=JSON.stringify([next.code,next.paired,next.index,next.feedback,next.note,next.scores,next.relationship,Boolean(pendingOffer),peer?.connectionState])
     if(mark!==fingerprint){fingerprint=mark;render()}
   }
   async function poll(){
@@ -99,6 +115,7 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
     section+='<div class="stack"><section class="panel"><div class="spread"><div><h2>'+modes[room.mode]+'</h2><p>邀请码 <strong>'+esc(room.code)+'</strong> · '+(room.paired?'队友已加入':'等待队友')+'</p></div><div class="actions">'+button('复制邀请码','copy')+button('离开房间','leave')+'</div></div>'+
       (room.paired?'<div class="actions">'+(peer?button('关闭语音','mute'):button(pendingOffer?'接受语音邀请':'开启语音','voice'))+(peer?'<span class="pill">'+(peer.connectionState==='connected'?'语音已连接':'语音连接中')+'</span>':'')+'</div>':'')+'</section>'
     if(room.paired){
+      if(room.mode==='couple'&&room.relationship)section+=couple(room.relationship)
       if(room.mode==='family'){artStyle('npc');section+='<div class="panel family-npc"><div class="npc-portrait" style="--npc-position:100% 50%" aria-hidden="true"></div><p>苏禾在档案馆等你们。遇到难词时，家长可以给孩子留一点思考时间。</p></div>'}
       const feedback=room.feedback?'<p class="'+(room.feedback.correct?'good':'bad')+'" role="status">'+(room.feedback.correct?'答对了。':'再试一次。参考答案 ') + esc(room.feedback.answer)+'</p>':''
       section+='<section class="panel"><div class="spread"><h2>双向词汇挑战</h2><span class="pill">'+room.index+' / '+room.total+'</span></div><progress value="'+room.index+'" max="'+room.total+'"></progress>'+
@@ -110,7 +127,7 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
     }
     return section+'</div>'
   }
-  async function act(action){
+  async function act(action,value){
     try{
       if(action==='copy'){await navigator.clipboard.writeText(room.code);notice('已复制邀请码。')}
       if(action==='leave'){await request('leave');reset()}
@@ -118,6 +135,11 @@ export function createTeam(api,{cards,notice,render,voice,artStyle}){
       if(action==='listen'&&room.active)voice(room.active.text)
       if(action==='voice')await startVoice()
       if(action==='mute')stopVoice()
+      if(action==='relationship'){
+        const [operation,kind]=value.split(':')
+        if(operation==='adult'&&!confirm('你已年满 18 岁，愿意开启本房间的虚构成人关系剧情吗？'))return
+        await apply(await request('relationship',{operation,kind,confirm:operation==='adult',after:lastSignal}))
+      }
     }catch(error){if(action==='voice')stopVoice();notice(error.message||'本次操作未完成。')}
   }
   async function submit(action,data){
