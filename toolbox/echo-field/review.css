@@ -8,3 +8,5 @@
 @media(max-width:650px){.grid{grid-template-columns:1fr}.top{gap:10px}.links{font-size:.82rem}.top .online{font-size:.74rem}.hero{min-height:unset;grid-template-columns:1fr .53fr}.tabs a{font-size:.9rem}.enemy{margin-right:10px}.arena{min-height:258px}.cards{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.rank th,.rank td{padding:6px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
+
+.npc-portrait{height:125px;border-radius:9px;background-image:var(--review-npc);background-size:300% auto;background-position:var(--npc-position);background-color:#273a49}.npc-cards article{grid-template-rows:125px auto auto auto}.family-npc{grid-template-columns:78px 1fr;align-items:center}.family-npc .npc-portrait{height:75px}
