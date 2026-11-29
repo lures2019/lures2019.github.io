@@ -7,22 +7,43 @@ const lat=(color,glow=false)=>new T.MeshStandardMaterial({color,roughness:.8,emi
 function part(root,geo,material,x,y,z){
  const node=new T.Mesh(geo,material);node.position.set(x,y,z);root.add(node);return node
 }
-const tone=(h,s,l)=>new T.Color().setHSL((((h||0)%360+360)%360)/360,s,l)
+const tone=(h,s,l)=>new T.Color().setHSL((((h||0)%360+360)%360)/360,s,l).convertSRGBToLinear()
+let paving
+function stoneMap(){
+ if(paving)return paving
+ const surface=document.createElement('canvas');surface.width=surface.height=192
+ const ink=surface.getContext('2d')
+ if(!ink)return null
+ ink.fillStyle='#737675';ink.fillRect(0,0,192,192)
+ const chance=i=>((Math.sin(i*86.315)*8719.81)%1+1)%1
+ for(let j=0;j<6;j++)for(let i=-1;i<6;i++){
+  const n=j*8+i+2,x=i*39+(j%2)*19,y=j*32,shade=Math.round(155+chance(n)*43)
+  ink.fillStyle='rgb('+shade+' '+(shade+1)+' '+(shade-3)+')'
+  ink.fillRect(x+1,y+1,37,30)
+  ink.strokeStyle='#acafaa';ink.beginPath();ink.moveTo(x+2,y+29);ink.lineTo(x+2,y+2);ink.lineTo(x+35,y+2);ink.stroke()
+ }
+ for(let i=0;i<1700;i++){
+  ink.fillStyle=i%2?'#373d3b36':'#f3f2e02a';ink.fillRect(chance(i*7)*192,chance(i*7+3)*192,1+chance(i*5)*2,1)
+ }
+ paving=new T.CanvasTexture(surface);paving.colorSpace=T.SRGBColorSpace;paving.wrapS=paving.wrapT=T.RepeatWrapping;paving.repeat.set(16,16)
+ return paving
+}
 function shadow(root,size){
  const mark=part(root,new T.CircleGeometry(size,24),new T.MeshBasicMaterial({color:0x0a1322,transparent:true,opacity:.22,depthWrite:false}),0,.013,0)
  mark.rotation.x=-Math.PI/2
  return mark
 }
 function light(scene,bay){
- scene.add(new T.HemisphereLight(bay?0xb7d8ee:0xd1ebf8,0x776056,2.45))
- const key=new T.DirectionalLight(0xffd2a2,2.75)
+ scene.add(new T.HemisphereLight(bay?0xb7d8ee:0xd1ebf8,0x776056,1.87))
+ const key=new T.DirectionalLight(0xffd2a2,2.88)
  key.position.set(-5.8,8.5,7.7);scene.add(key)
  const rim=new T.DirectionalLight(0xa3eaff,2.2);rim.position.set(5,4,-6);scene.add(rim)
 }
 function terrain(root,map){
  const id=map.id||0,h=map.hue||177, ruin=id%4===1, snow=id%5===3, desert=id%5===2
- const stone=lat(tone(h,.18,snow?.60:.29)), road=lat(tone(h+24,.16,.35)), gold=lat(0xb98e61), lantern=lat(0xffb575,true)
- const floor=part(root,new T.CircleGeometry(28,80),lat(tone(h,.24,desert?.33:snow?.54:.24)),0,-.025,0)
+ const stone=lat(tone(h,.21,snow?.66:.34)), road=lat(tone(h+24,.25,.39)), gold=lat(0xb98e61), lantern=lat(0xffb575,true)
+ const earth=lat(tone(h,.25,desert?.46:snow?.66:.38));earth.map=stoneMap()
+ const floor=part(root,new T.CircleGeometry(28,80),earth,0,-.025,0)
  floor.rotation.x=-Math.PI/2
  const paths=[[-5.5,-.02,-2,1.05,15.4,.62],[5.8,-.019,-.5,.9,15.4,-.48],[0,-.018,-4,1.57,16,0]]
  paths.forEach(([x,y,z,w,length,angle])=>{
@@ -39,7 +60,7 @@ function terrain(root,map){
  }
  const dummy=new T.Object3D()
  cluster.forEach((list,index)=>{
-  const base=lat(index===1&&!ruin?tone(h+18,.31,snow?.5:.258):tone(h+(index===2?-10:10),.23,.29))
+  const base=lat(index===1&&!ruin?tone(h+18,.37,snow?.56:.34):tone(h+(index===2?-10:10),.25,.33))
   const mesh=new T.InstancedMesh(geometries[index],base,list.length);root.add(mesh)
   list.forEach(([x,z,a,b],i)=>{
    const tall=.7+a*3.1, wide=.6+b*2.0
@@ -62,6 +83,12 @@ function terrain(root,map){
  const gate=part(root,new T.TorusGeometry(2.8,.144,8,28,Math.PI),stone,0,1.43,-10.7)
  gate.rotation.y=.02
  part(root,new T.OctahedronGeometry(.37),lantern,0,4.1,-10.69)
+ for(const sign of [-1,1]){
+  for(let i=0;i<4;i++){
+   const slab=part(root,new T.BoxGeometry(.15,.026,.76),gold,sign*(.83+i*.46),.001,-4.8-i*.46)
+   slab.rotation.y=sign*.81
+  }
+ }
  const type=id%5
  if(type===0||type===1){
   const water=part(root,new T.PlaneGeometry(11,30),new T.MeshStandardMaterial({color:tone(h+22,.4,.33),metalness:.41,roughness:.35}),-14,.018,-2)
