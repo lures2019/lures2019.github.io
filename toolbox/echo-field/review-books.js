@@ -1,0 +1,88 @@
+import {escape as esc, localDay} from './core.js?v=1.5.0'
+import {lookup} from './workshop-words.js?v=1.7.1'
+
+const books=[['zk','中考'],['gk','高考'],['cet4','大学英语四级'],['cet6','大学英语六级'],['ky','考研英语'],['ielts','雅思'],['toefl','托福'],['gre','GRE']]
+const path='./review-wordbook-'
+const title=id=>books.find(row=>row[0]===id)?.[1]||'词本'
+const btn=(text,action,val='',disabled=false)=>'<button type="button" data-action="shelf-'+action+'" data-value="'+esc(val)+'" '+(disabled?'disabled':'')+'>'+text+'</button>'
+const isChinese=text=>/[\u3400-\u9fff]/.test(text)
+const commonOrder=info=>Array.isArray(info?.[1])?info[1].filter(value=>typeof value==='string'&&isChinese(value)):[]
+const clean=text=>text.replace(/^\s*\[(?:[a-z. ]+)\]\s*/i,'').replace(/^\s*(?:n|adj|v|vt|vi|adv|prep|pron|conj|det|num)\.\s*/i,'').trim()
+const ink=d=>[...new Set(commonOrder(d).map(clean).filter(isChinese))]
+const pageSize=28
+async function read(part){
+ const got=await fetch(path+part+'.json?v=2.1.0')
+ if(!got.ok)throw new Error('词本暂时无法读取。')
+ return got.json()
+}
+export function createShelf({write,render,notice}){
+ let book='cet4', table={}, words=[], search='', picked='', meanings=[], ipa='', page=0, bad='', busy=false, revision='', stamp=0
+ const cache=new Map()
+ const selected=new Map()
+ const rows=()=>search?words.filter(word=>word.includes(search)):words
+ const onpage=()=>rows().slice(page*pageSize,(page+1)*pageSize)
+ async function open(id=book){
+  const elected=++stamp
+  if(id!==book){book=id;search='';page=0;picked='';selected.clear()}
+  bad=''
+  try{
+   if(!Object.keys(table).length){const index=await read('index');table=index.counts;revision=index.revision}
+   if(!cache.has(book)){const target=book;cache.set(target,read(target).catch(error=>{cache.delete(target);throw error}))}
+   const data=await cache.get(book)
+   if(elected!==stamp)return
+   words=data
+  }catch(error){if(elected===stamp)bad=error.message}
+  render()
+ }
+ async function inspect(word){
+  picked=word
+  meanings=[];ipa=''
+  render()
+  const data=await lookup(word)
+  if(picked!==word)return
+  ipa=data?.[0]||'';meanings=ink(data)
+  render()
+ }
+ function tip(){
+  return '<p class="quiet-text">按 ECDICT 的考试标签整理，释义和音标来自其词典。预览时可选择具体义项，复习时按你选的意思判分。 '+(revision?'<a href="https://github.com/skywind3000/ECDICT/tree/'+esc(revision)+'" target="_blank" rel="noopener noreferrer">查看词本版本</a>':'')+'</p>'
+ }
+ function html(){
+  const data=rows(), list=onpage(), max=Math.max(1,Math.ceil(data.length/pageSize))
+  const preview=picked?'<div class="wordInspect"><h2 lang="en">'+esc(picked)+'</h2>'+(ipa?'<p class="quiet-text">/'+esc(ipa)+'/</p>':'')+
+   (meanings.length?'<p>选择要练的义项</p>'+meanings.map((meaning,i)=>btn(esc(meaning),'sense',String(i),busy)).join(''):'<p class="quiet-text">正在读取释义，或该词的释义暂缺。</p>')+'</div>':
+   '<div class="wordInspect"><h2>词条预览</h2><p class="quiet-text">点开一个词，可以核对音标和义项。</p></div>'
+  return '<div class="editionHead"><span class="submark">LEXICON</span><h1>词本航图</h1>'+tip()+'</div>'+
+   '<div class="shelfGrid"><aside class="panel shelfTabs" aria-label="考试词本">'+books.map(([id,name])=>
+   '<button type="button" data-action="shelf-open" data-value="'+id+'" aria-pressed="'+(id===book)+'">'+name+' <small>'+(table[id]??'')+'</small></button>').join('')+'</aside>'+
+   '<section class="panel shelfList"><div class="spread"><h2>'+title(book)+'</h2><span class="pill">已选 '+selected.size+'</span></div><form id="shelf-search" class="answer"><input type="search" name="query" value="'+esc(search)+'" placeholder="如 bank 或 improve" aria-label="搜索当前词本"><button>搜索</button></form>'+
+   (bad?'<p class="bad">'+esc(bad)+'</p>':'')+
+   '<div class="lexemes">'+list.map(word=>'<button type="button" data-action="shelf-inspect" data-value="'+esc(word)+'" lang="en" aria-pressed="'+(word===picked)+'">'+(selected.has(word)?'✓ ':'')+esc(word)+'</button>').join('')+'</div>'+
+   '<div class="spread"><div class="actions">'+btn('上一页','page','prev',page<=0)+btn('下一页','page','next',page+1>=max)+'</div><span>'+String(page+1)+' / '+String(max)+'</span></div>'+
+   '<div class="actions">'+btn('将所选义项加入生词本','add','selected',!selected.size||busy)+btn('本页常用释义加入生词本','add','page',!list.length||busy)+'</div></section>'+
+   '<aside class="panel shelfPreview">'+preview+'</aside></div>'
+ }
+ async function add(mode){
+  if(busy)return
+  const target=book, terms=onpage(), chosen=[...selected]
+  busy=true
+  render()
+  try{
+   const entries=mode==='selected'?chosen:await Promise.all(terms.map(async word=>[word,ink(await lookup(word))[0]]))
+   const valid=entries.filter(([,zh])=>Boolean(zh))
+   const count=write(target,title(target),valid,localDay())
+   if(book===target)selected.clear()
+   notice(count?'已加入 '+count+' 条。可切换到「复习与听写」或进入训练。':'这些词已在词本里，或暂无可用中文释义。')
+  }catch(error){notice(error.message||'本次加入词本未完成。')}
+  finally{busy=false;render()}
+ }
+ function action(which,value){
+  if(which==='open')open(value)
+  if(which==='inspect')inspect(value)
+  if(which==='page'){page+=value==='next'?1:-1;picked='';render()}
+  if(which==='sense'&&meanings[Number(value)]){selected.set(picked,meanings[Number(value)]);render();notice('已选 '+picked+' · '+meanings[Number(value)])}
+  if(which==='add')add(value)
+ }
+ function filter(value){search=value.trim().toLowerCase().slice(0,60);page=0;picked='';render()}
+ return {html,open,action,filter}
+}
+
