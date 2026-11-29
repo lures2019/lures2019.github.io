@@ -8,7 +8,7 @@ import { forgetVaultSession, rememberVaultSession, resumeVaultSession, touchVaul
 import {
   closeCloudShare, cloudConfigured, cloudConnected, connectCloud, disconnectCloud, emptyRevision, listCloudShares,
   loadCloudArchive, publishCloudShare, remoteRevision, resumeCloud, uploadCloudArchive
-} from './vault-cloud.js'
+} from './vault-cloud.js?v=12'
 
 const get = id => document.getElementById(id)
 const gate = get('gate')
@@ -790,3 +790,4 @@ try {
 } catch {
   notify('无法开启加密存储。请通过 HTTPS 打开，并检查浏览器的存储权限。')
 }
+
