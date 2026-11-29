@@ -2,12 +2,14 @@ import {escape as e, normalized as norm, clock, localDay, dayOffset, parseTimed,
 import {boards,sections,libraryView} from './exam-ui.js?v=1.7.0'
 import {matchExamFiles, examMetadata, readExamSubtitles} from './exam-import.js?v=1.5.0'
 import {highlightedVocabulary, transcriptHtml, transcriptText} from './transcript-export.js?v=1.5.0'
-import {mobileStudy, ownerAccess, studyAccess, forgetStudyKey, verifyDesktop, privateCatalog, unlockPrivate, newStudyKey, privateAudio, privateCaptions, syncLibrary} from './private-library.js?v=1.6.0'
+import {mobileStudy, ownerAccess, studyAccess, forgetStudyKey, verifyDesktop, privateCatalog, unlockPrivate, newStudyKey, privateAudio, privateCaptions, syncLibrary} from './private-library.js?v=1.7.2'
 
 const $ = id => document.getElementById(id)
 const page = $('page'), audio = $('audio'), modal = $('modal')
 const siteAudio = 'https://lures2019.github.io/toolbox/echo-field/'
+const androidDownload = location.hostname === 'lures2019.github.io' ? 'https://treehouse-vault.vault-cloud.workers.dev/api/echo/android.apk' : 'echo-field.apk'
 const native = window.EchoAndroid, profileKey = 'echo-field.profiles.v1'
+let privateReadyUntil = 0
 const profiles = (() => {
   try {
     const data = JSON.parse(localStorage.getItem(profileKey))
@@ -269,6 +271,7 @@ function selectEpisode(item, fromStart = false) {
   }
   shadowPreview=null
   packedPending=null
+  privateReadyUntil=0
   audio.removeAttribute('src')
   audio.load()
   if (packedUrl) URL.revokeObjectURL(packedUrl)
@@ -358,11 +361,18 @@ async function playAudio(from) {
   if (!current) return
   const item=current, generation=mediaGeneration
   checkSleep()
-  if (item.privateAudio && !packedUrl) {
-    if (!packedPending) packedPending=privateAudio(item.remoteId).then(blob=>{
+  if (item.privateAudio && !packedUrl && (audio.error || privateReadyUntil<=Date.now())) {
+    const restore = Number.isFinite(from) ? from : audio.currentTime || resumeAt
+    if (!packedPending) packedPending=privateAudio(item.remoteId).then(media=>{
       if(generation!==mediaGeneration)return false
-      packedUrl=URL.createObjectURL(blob)
-      audio.src=packedUrl
+      if(media.url){
+        privateReadyUntil=media.validUntil
+        resumeAt=restore
+        audio.src=media.url
+      }else{
+        packedUrl=URL.createObjectURL(media.blob)
+        audio.src=packedUrl
+      }
       return true
     }).catch(error=>{if(generation===mediaGeneration)toast(error.message);return false})
     const playable=await packedPending
@@ -624,7 +634,7 @@ function plan() {
     }).join('') + '</div></section></div>' +
     roadmapView() + '<div class="section-heading"><h2>设置与数据</h2></div><section class="panel stack"><p class="muted">学习数据保存在当前设备。导入备份可以在设备之间迁移生词本和进度。</p><div class="actions">' +
     btn('导出备份','backup','outline') + btn('导入备份','restore','outline') +
-    (!native ? '<a class="btn outline" href="echo-field.apk" download>安卓安装包</a>' : '<a class="btn outline" href="https://lures2019.github.io/toolbox/echo-field/"' + external + '>打开网页版</a>') +
+    (!native ? '<a class="btn outline" href="'+androidDownload+'" download>安卓安装包</a>' : '<a class="btn outline" href="https://lures2019.github.io/toolbox/echo-field/"' + external + '>打开网页版</a>') +
     '<a class="btn quiet" href="' + (native ? 'https://lures2019.github.io/toolbox/' : '/toolbox/') + '">返回百宝箱</a></div></section>'
 }
 function planDialog() {
@@ -865,7 +875,7 @@ document.addEventListener('keydown',event=>{
 async function init() {
   $('search-icon').innerHTML=icon('search')
   if(native){$('apk-link').hidden=true;document.querySelector('.side-foot a:last-child').href='https://lures2019.github.io/toolbox/'}
-  if(!native && location.hostname==='lures2019.github.io')$('apk-link').href='https://treehouse-vault.vault-cloud.workers.dev/api/echo/android.apk'
+  if(!native)$('apk-link').href=androidDownload
   const recorded=json('data/listening-clips.json')
   const imports=materialTransaction('readonly',store=>store.getAll())
   const extra=Promise.allSettled([recorded,imports])
