@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#172623">
+<title>在线视频精听 · 回声岛</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="stream.css?v=1.0.0">
+<script type="module" src="stream.js?v=1.0.0"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="./"><img src="mark.svg" alt="" width="31" height="31">回声岛</a><nav aria-label="站内导航"><a href="./">听力库</a><a href="review.html#study">复习与听写</a></nav></header>
+<main>
+<header class="intro"><h1>在线视频精听</h1><p>贴上 YouTube 链接或公开视频直链，边看边练。视频在线播。</p></header>
+<form id="open-video" class="openForm">
+  <label for="video-url">视频链接</label>
+  <div><input id="video-url" name="url" type="text" inputmode="url" autocomplete="off" required maxlength="2500" placeholder="例如 https://www.youtube.com/watch?v=…"><button class="primary">打开视频</button></div>
+</form>
+<div class="workspace">
+<section class="screen" aria-label="视频播放器">
+  <div class="picture" id="picture"><div class="idle"><span aria-hidden="true">▷</span><p>打开一段视频开始精听</p></div></div>
+  <div class="playerActions">
+    <button type="button" id="rewind" title="后退 5 秒" disabled>↶ 5 秒</button>
+    <button type="button" id="loop" aria-pressed="false" disabled>循环本句</button>
+    <label>速度<select id="speed" disabled aria-label="播放速度"><option>1</option></select></label>
+    <a id="watch" rel="noopener noreferrer" target="_blank" hidden>在 YouTube 打开 ↗</a>
+  </div>
+  <p id="video-state" class="videoState" role="status">YouTube 字幕可用时，可在播放器内开启 CC。</p>
+</section>
+<aside class="transcript" aria-label="字幕台">
+  <div class="transcriptHead"><h2>逐句字幕</h2><label class="modeLabel">显示<select id="subtitle-mode" aria-label="字幕显示方式"><option value="both">双语</option><option value="en">英文</option><option value="zh">中文</option><option value="off">隐藏</option></select></label></div>
+  <div class="imports">
+    <label class="fileLabel">导入英文字幕<input id="captions-en" accept=".srt,.vtt,text/vtt" type="file"></label>
+    <label class="fileLabel">导入中文字幕<input id="captions-zh" accept=".srt,.vtt,text/vtt" type="file"></label>
+  </div>
+  <p id="file-state" role="status">支持 SRT 和 VTT。本机读取，按时间对齐。</p>
+  <ol class="lines" id="lines" aria-label="字幕行"><li class="empty">有字幕文件时，可以点一句跳转并反复听。YouTube 自带的字幕显示在视频内。</li></ol>
+  <div id="context" class="context" hidden>
+    <form id="lookup-word"><label for="word">查词或短语</label><div><input id="word" maxlength="80" placeholder="也可以从字幕中选中后粘贴"><button>查词</button></div></form>
+    <p id="definition" role="status"></p>
+    <form id="save-word" hidden><label>生词本<select id="book" aria-label="保存到生词本"></select></label><label>中文义项<input id="meaning" required maxlength="90"></label><button type="submit">保留词和原句</button></form>
+  </div>
+</aside>
+</div>
+</main>
+</body>
+</html>
