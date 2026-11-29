@@ -2,7 +2,7 @@ import {escape as esc} from './core.js?v=1.5.0'
 
 const modes={duo:'双人合作',couple:'情侣同行',family:'亲子陪练'}
 const button=(label,action)=>'<button type="button" data-action="team-'+action+'">'+label+'</button>'
-export function createTeam(api,{cards,notice,render,voice}){
+export function createTeam(api,{cards,notice,render,voice,artStyle}){
   let room=null, timer, polling=false, lastSignal=0, peer, mic, pendingOffer, incoming=[], audio, fingerprint='', visible=false
   const request=(action,data={})=>api.request('team','POST',{action,code:room?.code,...data})
   functions()
@@ -20,7 +20,12 @@ export function createTeam(api,{cards,notice,render,voice}){
     for(const signal of next.signals||[]){
       if(signal.id<=lastSignal)continue
       lastSignal=signal.id
-      if(signal.kind==='offer')pendingOffer=signal.payload
+      if(signal.kind==='offer'){
+        if(peer?.signalingState==='have-local-offer' && next.role==='guest'){
+          await peer.setLocalDescription({type:'rollback'})
+          await answerOffer(signal.payload)
+        }else if(!peer)pendingOffer=signal.payload
+      }
       if(signal.kind==='answer'&&peer?.signalingState==='have-local-offer'){
         await peer.setRemoteDescription(signal.payload);await drain()
       }
@@ -52,6 +57,13 @@ export function createTeam(api,{cards,notice,render,voice}){
     const backlog=incoming;incoming=[]
     for(const candidate of backlog)await peer.addIceCandidate(candidate).catch(()=>{})
   }
+  async function answerOffer(offer){
+    await peer.setRemoteDescription(offer)
+    pendingOffer=null
+    await peer.setLocalDescription(await peer.createAnswer())
+    await signal('answer',peer.localDescription.toJSON())
+    await drain()
+  }
   async function startVoice(){
     if(!room?.paired)throw new Error('队友加入后才能开启语音。')
     if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw new Error('当前浏览器暂不支持双人语音。')
@@ -68,9 +80,7 @@ export function createTeam(api,{cards,notice,render,voice}){
     }
     peer.onconnectionstatechange=()=>{render();if(peer?.connectionState==='failed')notice('语音直连未建立，可以继续答题。')}
     if(accept){
-      await peer.setRemoteDescription(pendingOffer);pendingOffer=null
-      await peer.setLocalDescription(await peer.createAnswer())
-      await signal('answer',peer.localDescription.toJSON());await drain()
+      await answerOffer(pendingOffer)
     }else{
       await peer.setLocalDescription(await peer.createOffer())
       await signal('offer',peer.localDescription.toJSON())
@@ -89,6 +99,7 @@ export function createTeam(api,{cards,notice,render,voice}){
     section+='<div class="stack"><section class="panel"><div class="spread"><div><h2>'+modes[room.mode]+'</h2><p>邀请码 <strong>'+esc(room.code)+'</strong> · '+(room.paired?'队友已加入':'等待队友')+'</p></div><div class="actions">'+button('复制邀请码','copy')+button('离开房间','leave')+'</div></div>'+
       (room.paired?'<div class="actions">'+(peer?button('关闭语音','mute'):button(pendingOffer?'接受语音邀请':'开启语音','voice'))+(peer?'<span class="pill">'+(peer.connectionState==='connected'?'语音已连接':'语音连接中')+'</span>':'')+'</div>':'')+'</section>'
     if(room.paired){
+      if(room.mode==='family'){artStyle('npc');section+='<div class="panel family-npc"><div class="npc-portrait" style="--npc-position:100% 50%" aria-hidden="true"></div><p>苏禾在档案馆等你们。遇到难词时，家长可以给孩子留一点思考时间。</p></div>'}
       const feedback=room.feedback?'<p class="'+(room.feedback.correct?'good':'bad')+'" role="status">'+(room.feedback.correct?'答对了。':'再试一次。参考答案 ') + esc(room.feedback.answer)+'</p>':''
       section+='<section class="panel"><div class="spread"><h2>双向词汇挑战</h2><span class="pill">'+room.index+' / '+room.total+'</span></div><progress value="'+room.index+'" max="'+room.total+'"></progress>'+
         (room.active?'<p class="prompt">'+esc(room.active.text)+'</p>':'<p class="good">本轮正反两个方向都已完成。</p>')+
