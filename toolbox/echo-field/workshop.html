@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#123c33">
+  <title>学习工作台 · 回声岛</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="workshop.css?v=1.0.0">
+  <script type="module" src="workshop.js?v=1.7.1"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="shell mast-row"><a class="brand" href="./"><img src="mark.svg" alt="">回声岛</a><a class="return" href="./#exam">考试听力</a></div>
+  </header>
+  <main class="shell">
+    <div class="intro"><h1>学习工作台</h1><p>把单词做成听写讲义，把截图里的短文变成可反复听的录音。</p></div>
+    <nav class="tabs" aria-label="工作台">
+      <button data-tab="words" aria-pressed="true">词汇与听写</button>
+      <button data-tab="reader" aria-pressed="false">截图转朗读</button>
+      <button data-tab="gallery" aria-pressed="false">公开作品</button>
+    </nav>
+    <section id="words" class="panes">
+      <div class="panel">
+        <h2>输入词汇</h2>
+        <label>讲义标题<input id="sheet-title" maxlength="38" value="英语词汇听写"></label>
+        <label>单词和中文义项<textarea id="source-words" rows="9" spellcheck="false" placeholder="bank | 河岸&#10;light | 轻的&#10;practice"></textarea></label>
+        <p class="help">每行一词。用「单词 | 中文义项」指定意思，也可以只输入单词。</p>
+        <button id="make-words" class="primary">生成词汇表</button>
+      </div>
+      <div class="panel sheet-panel">
+        <div class="panel-head"><h2>讲义预览</h2><span id="word-count" class="hint"></span></div>
+        <p id="word-review" class="help">生成后可以直接修改释义和例句。</p>
+        <div id="word-preview" class="word-preview"></div>
+        <div class="controls">
+          <label>英式语速<select id="word-speed"><option value=".8">0.8×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option></select></label>
+          <label>每遍停顿<select id="word-gap"><option value="2">2 秒</option><option value="3" selected>3 秒</option><option value="5">5 秒</option><option value="8">8 秒</option></select></label>
+        </div>
+        <div class="actions"><button id="export-pdf" class="primary" disabled>下载 A4 PDF</button><button id="export-dictation" disabled>下载听写音频</button></div>
+      </div>
+    </section>
+    <section id="reader" class="panes" hidden>
+      <div class="panel">
+        <h2>输入截图</h2>
+        <div id="image-box" class="image-box" tabindex="0"><img id="ocr-preview" alt="待识别的截图" hidden><p id="image-tip">在此粘贴截图，也可选择图片文件</p></div>
+        <label class="file-pick">选择截图<input id="ocr-file" type="file" accept="image/*"></label>
+        <button id="recognize" class="primary" disabled>识别英语文字</button>
+      </div>
+      <div class="panel">
+        <h2>校对并朗读</h2>
+        <label>英文短文<textarea id="reader-text" rows="12" maxlength="12000" spellcheck="false" placeholder="识别结果会显示在这里，也可以直接粘贴英文。"></textarea></label>
+        <p class="help">检查拼写、标点和断句后再导出。段落和标点会影响朗读停顿。</p>
+        <div class="controls"><label>英式语速<select id="reader-speed"><option value=".7">0.7×</option><option value=".85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select></label></div>
+        <div class="actions"><button id="export-reader" class="primary">确认文字并下载朗读</button></div>
+      </div>
+    </section>
+    <section id="gallery" hidden>
+      <div class="panel gallery-panel">
+        <div class="panel-head"><h2>公开作品</h2><label class="month">月份<select id="gallery-month"><option value="">全部月份</option></select></label></div>
+        <div id="gallery-list"></div>
+      <details class="owner-access">
+        <summary>站主发布管理</summary>
+        <form id="publish-login">
+          <label>GitHub 发布令牌<input name="token" type="password" required autocomplete="off" spellcheck="false"></label>
+          <p class="help">仅站主可发布。使用对 treehouse-todo 有 Contents 读写权限的 GitHub Fine-grained 令牌。</p>
+          <button class="primary">验证站主身份</button>
+        </form>
+      </details>
+      </div>
+    </section>
+    <section class="panel publish-panel" id="publish-region" hidden>
+      <h2>发布到作品区</h2>
+      <p class="help">公开作品可供任何人查看。发布前请检查文件内容。</p>
+      <label>作品标题<input id="publish-title" maxlength="80" placeholder="输入公开显示的标题"></label>
+      <div class="actions"><button id="publish-current" class="primary" disabled>发布当前生成的文件</button></div>
+    </section>
+    <p id="workshop-status" class="status" role="status" aria-live="polite"></p>
+    <audio id="workshop-audio" controls hidden aria-label="导出音频试听"></audio>
+  </main>
+</body>
+</html>
