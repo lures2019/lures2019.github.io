@@ -8,7 +8,7 @@ const out=$('stage'), id=profileKey()
 let profile=readProfile(id), pane='', game=null, stage=0, shop='items', mountFamily=0, audioContext
 let network, team, rank, networkError=''
 const stageDirector=director()
-let shelf, focusShop='', rankFocus='', draftAvatar=''
+let shelf, planner, focusShop='', rankFocus='', draftAvatar=''
 const artStyles=new Map()
 function artStyle(name){
   if(artStyles.has(name))return
@@ -93,11 +93,6 @@ function drawCurve(){
   ctx.stroke();ctx.fillStyle='#ffcd7c'
   marks.forEach((value,i)=>{ctx.beginPath();ctx.arc(x(i),y(value),3.5,0,Math.PI*2);ctx.fill()})
 }
-function hero(){
-  artStyle('pet')
-  const g=growth(profile), weekWords=weeklyCards(cards()).length
-  return '<section class="panel hero"><div class="stack"><span class="pill">复盘、听写与双向记忆</span><h1>回声群岛</h1><p>'+esc(daily())+'</p><p class="quiet-text">小汐 · '+petNames[g.level-1]+'　累计收听 '+g.minutes+' 分钟 · 双向掌握 '+g.words+' 词'+(g.next?'　下阶段 '+g.next[0]+' 分钟 / '+g.next[1]+' 词':'')+'</p><p class="quiet-text">本周新增 '+weekWords+' 词 · 星币 '+q().coins+'　'+(q().mount?'当前坐骑 '+esc(find(MOUNTS,q().mount)?.name||''):'')+'</p><div class="actions">'+(q().avatar?button('进入普通关','start','normal','primary'):'<a href="#archive">创建角色</a>')+button(q().sound?'静音':'打开音效','sound')+'<button data-action="effects">'+(q().compact?'开启动效':'低耗模式')+'</button></div></div><button class="pet" data-action="pet" data-level="'+g.level+'" style="--pet-hue:'+skin().hue+'deg" aria-label="和小汐互动"><div class="pet-picture" aria-hidden="true"></div><span>摸摸小汐</span></button></section>'
-}
 function study(){
   const due=dueCards(), all=practiceCards(), upcoming=Array.from({length:7},(_,i)=>all.filter(card=>i===0?!card.due||card.due<=localDay():card.due===dayOffset(i)).length)
   const maximum=Math.max(1,...upcoming)
@@ -111,7 +106,7 @@ function scopeControl(){return '<div class="scopeBar"><label>练习词本<select
   (pane==='study'?'<label>每轮词数<select id="study-length">'+[5,10,20].map(n=>'<option value="'+n+'" '+((q().studyCount||10)===n?'selected':'')+'>'+n+' 词</option>').join('')+'</select></label>':'')+'</div>'}
 function lobby(){
   const modes=[['normal','普通闯关','每一关检查一组词的两个方向。'],['endless','无尽远征','每波换场景和怪物。连续打过的波数计入战绩。'],['boss','每周首领','本周新增词全部双向复盘，断点续打。']]
-  return '<div class="editionHead missionHead"><div><span class="submark">ECHO FIELD / ADVENTURE</span><h1>回声群岛</h1><p class="lede">靠近营地人物交谈，穿过传送门进入实战。</p></div><div class="actions">'+(q().avatar?button('进入实战','start','normal','primary'):'<a class="textCta" href="#archive">设定探险者</a>')+(q().checkpoint?button('继续战斗','resume'):'')+'</div></div>'+
+  return '<div class="editionHead missionHead"><div><span class="submark">ECHO FIELD / ADVENTURE</span><h1>回声群岛</h1><p class="lede">靠近营地人物交谈，穿过传送门进入实战。</p></div><div class="actions">'+(q().avatar ? (practiceCards().length?button('进入实战','start','normal','primary'):'<a class="textCta" href="#words">选择词本</a>') : '<a class="textCta" href="#archive">设定探险者</a>')+(q().checkpoint?button('继续战斗','resume'):'')+'</div></div>'+
     worldFrame({scene:SCENES[stage],title:SCENES[stage].name,people:[...PEOPLE,{id:'portal',name:'出航传送门'}]})+
     '<div class="worldLedger"><p id="npc-line" class="npc-talk" role="status"></p><div class="actions">'+button(q().sound?'关闭音效':'打开音效','sound')+button(q().compact?'标准性能':'低耗模式','effects')+'<a href="#pet">小汐的营地</a></div></div>'+
     '<div class="stack">'+(!cards().length?panel('准备你的第一场战斗','<div class="actions"><a href="#words">挑选四六级等词本</a>'+button('加入 6 个入门词','starter','','primary')+'</div>'):'')+'<div class="matchDeck">'+modes.map(([key,title,line],i)=>'<article><span class="submark">0'+(i+1)+'</span><h2>'+title+'</h2><p class="quiet-text">'+line+'</p>'+button('开始'+title,'start',key)+'</article>').join('')+'</div>'+
@@ -148,11 +143,6 @@ function archive(){
     '<label>角色名<input name="name" maxlength="20" value="'+esc(q().name)+'" placeholder="留空使用角色原名"></label><div><button class="primary">'+(q().avatar?'保存角色':'创建角色')+'</button></div></form>'+
     '<div class="cards">'+[['战力',power()],['双向掌握',g.words],['无尽最佳',q().best+' 波'],['普通通关',q().wins],['恢复点',q().last||'尚未存档']].map(([label,value])=>'<article><small>'+label+'</small><b>'+esc(value)+'</b></article>').join('')+'</div>'+
     '<div class="actions">'+button('导出角色存档','backup')+'<label class="pill">导入角色存档<input id="restore" type="file" accept=".json,application/json" aria-label="导入角色存档"></label></div></section>'
-}
-const silhouettes=['polygon(0 75%,6% 18%,50% 59%,93% 0,100% 74%,56% 100%)','polygon(0 19%,27% 14%,43% 49%,73% 27%,100% 15%,85% 72%,57% 100%,32% 88%)','polygon(0 35%,24% 0,46% 48%,56% 48%,75% 0,100% 36%,84% 100%,16% 100%)','polygon(5% 0,39% 34%,70% 34%,95% 0,90% 100%,14% 100%)','polygon(0 45%,12% 0,30% 17%,36% 82%,62% 80%,73% 13%,93% 0,100% 82%,21% 100%)','polygon(0 76%,14% 14%,30% 10%,43% 70%,62% 28%,80% 0,100% 70%,77% 100%)','ellipse(48% 45% at 50% 60%)','polygon(0 100%,10% 3%,38% 26%,64% 10%,88% 0,100% 100%)','polygon(0 0,40% 41%,51% 12%,61% 51%,100% 0,87% 65%,55% 100%,17% 70%)','polygon(0 0,14% 0,19% 53%,40% 62%,66% 63%,80% 48%,88% 0,100% 0,94% 78%,53% 100%,6% 75%)']
-function monster(e,boss=''){
-  const p=e.mark, width=25+p*4, shape=silhouettes[e.family]
-  return '<div class="enemy" aria-hidden="true" '+(boss?'data-boss="'+boss+'"':'')+' style="--hue:'+e.hue+';--angle:'+(p-4)*4+'deg;--body:'+width+'% '+(75-width)+'% '+(36+p*5)+'% 44%;--ears:'+shape+';--base:'+silhouettes[(e.family+p)%10]+'"><span></span><em></em><i></i><b></b></div>'
 }
 const viewedMonster=game=>game.boss||ENEMIES[(game.scene*5+game.wave*11+game.total)%ENEMIES.length]
 function current(){
@@ -192,16 +182,17 @@ function gameView(){
 }
 function start(mode,wave=1,carry=0) {
   profile=readProfile(id)
-  const exercise=['dictation','weak','all'].includes(mode)
+  const exercise=['dictation','weak','all','daily'].includes(mode)
   if(!exercise && !q().avatar){location.hash='archive';notice('请先选择初始角色。');return}
   const all=practiceCards()
   const source={
     dictation:()=>dueCards(), weak:()=>weakCards(), all:()=>orderCards(all,q().weak),
+    daily:()=>{const plan=q().plan;const known=cards();return (plan?.today?.entries||[]).map(([en,zh])=>known.find(card=>card.bookId==='source:'+plan.book&&card.en===en&&card.zh===zh)).filter(Boolean)},
     normal:()=>orderCards(all,q().weak).slice((stage*7)%Math.max(all.length,1),(stage*7)%Math.max(all.length,1)+8),
     endless:()=>orderCards(all,q().weak).sort((a,b)=>((a.en.charCodeAt(0)+wave*11)%51)-((b.en.charCodeAt(0)+wave*11)%51)).slice(0,Math.min(wave+6,14)),
     boss:()=>weeklyCards(cards())
   }[mode]||(()=>[])
-  const list=exercise?source().slice(0,q().studyCount||10):source()
+  const list=exercise&&mode!=='daily'?source().slice(0,q().studyCount||10):source()
   if(!list.length){notice(mode==='boss'?'本周还没有新增词条。新收藏的词会进入下一场首领战。':'当前范围没有可练习的词。请确认生词本里有英文和中文义项。');return}
   const set=exercise?'dictation':mode
   const boss=set==='boss'?BOSSES[weekIndex()%BOSSES.length]:null
@@ -331,6 +322,7 @@ function resumeBattle(){
 function useItem(key) {
   const item=find(ITEMS,key), x=current()
   if(!item||!game||game.over||!x)return
+  if(key==='blink'&&(game.pending||game.incoming||game.attacking)){notice('招式结算后才能换题。');return}
   if(['tonic','elixir'].includes(key)&&game.hp===game.maxHp){notice('生命是满的。');return}
   if(key==='blink'&&game.pool.length<2){notice('只剩最后一题。');return}
   const free=key==='hint'&&game.freeHint>0
@@ -489,6 +481,13 @@ function beginShelf(){
   return shelf.open()
  }).catch(error=>notice(error.message||'词本暂时无法载入。'))
 }
+function beginPlan(){
+ if(planner){planner.open();return}
+ import('./review-plan.js?v=2.1.0').then(({createPlanner})=>{
+  planner=createPlanner({save,current:q,addWords,notice,practice:()=>start('daily'),render:()=>{if(pane==='plan')render()}})
+  return planner.open()
+ }).catch(error=>notice(error.message||'学习计划暂时无法载入。'))
+}
 function addWords(book,label,words,day=localDay()){
  let count=0
  save((state,data)=>{
@@ -506,11 +505,11 @@ function addWords(book,label,words,day=localDay()){
 }
 function render(){
   const next=(location.hash.slice(1)||'study')
-  pane=['study','quest','shop','archive','team','rank','pet','words'].includes(next)?next:'study'
+  pane=['study','quest','shop','archive','team','rank','pet','words','plan'].includes(next)?next:'study'
   if(game && ![game.mode==='dictation'?'study':'quest'].includes(pane))game=null
   document.documentElement.classList.toggle('compact',Boolean(q().compact))
   document.querySelectorAll('[data-pane]').forEach(a=>a.setAttribute('aria-current',a.dataset.pane===pane?'page':'false'))
-  const views={study,quest:lobby,shop:market,archive,rank:rankHtml,pet:petRoom,words:()=>shelf?.html()||header('词本航图','正在载入考试词本。'),team:()=>team?.html()||header('邀请组队','正在准备邀请和语音服务。')}
+  const views={study,quest:lobby,shop:market,archive,rank:rankHtml,pet:petRoom,words:()=>shelf?.html()||header('词本航图','正在载入词本。'),plan:()=>planner?.html()||header('词汇学习计划','正在载入可用词本。'),team:()=>team?.html()||header('邀请组队','正在准备邀请和语音服务。')}
   out.innerHTML=game?gameView():views[pane]()
   drawCurve()
   attachWorld()
@@ -546,6 +545,7 @@ function changed(){
   profile=readProfile(id);notice('');render()
   if(pane==='rank')rankings()
   if(pane==='words')beginShelf()
+  if(pane==='plan')beginPlan()
   if(pane==='team')getTeam().then(()=>{if(pane==='team')render()}).catch(error=>notice(error.message))
   else team?.pause()
   if(pane==='archive')getNetwork().then(()=>{if(pane==='archive')render()}).catch(()=>{})
@@ -572,6 +572,7 @@ out.addEventListener('click',event=>{
   }
   if(action?.startsWith('team-'))team?.act(action.slice(5),value)
   else if(action?.startsWith('shelf-'))shelf?.action(action.slice(6),value)
+  else if(action?.startsWith('plan-'))planner?.act(action.slice(5),value)
   else actions[action]?.()
 })
 out.addEventListener('submit',event=>{
@@ -579,6 +580,7 @@ out.addEventListener('submit',event=>{
   const form=event.target, data=new FormData(form)
   if(form.id==='answer')playAnswer(data.get('answer'))
   if(form.id==='shelf-search')shelf?.filter(data.get('query'))
+  if(form.id==='plan-build')planner?.submit(data)
   if(form.id==='avatar-form'){
     const selected=find(AVATARS,data.get('avatar'))
     if(!selected||!allowedAvatar(selected))return
