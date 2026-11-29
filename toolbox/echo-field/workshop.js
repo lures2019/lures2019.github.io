@@ -35,6 +35,7 @@ function previewWords() {
     (row.difficult?'<p class="help">难词 '+esc(row.difficult)+'</p>':'')+'</article>').join('')
   $('word-count').textContent=rows.length+' 词'
   $('export-pdf').disabled=$('export-dictation').disabled=!rows.length
+  $('save-review-words').disabled=!rows.length
   const pending=rows.filter(row=>!row.sentence).length
   status(pending?'已生成 '+rows.length+' 个词条，'+pending+' 个义项待补例句。':'已生成 '+rows.length+' 个词条。')
 }
@@ -51,6 +52,23 @@ $('word-preview').oninput=event=>{
   const field=event.target.dataset.field
   if(field)rows[Number(event.target.dataset.row)][field]=event.target.value
 }
+
+$('save-review-words').onclick=()=>working($('save-review-words'),'正在加入生词本…',async()=>{
+  const {profileKey,saveProfile}=await import('./review-engine.js?v=2.0.0')
+  const date=new Date()
+  const today=[date.getFullYear(),date.getMonth()+1,date.getDate()].map((part,i)=>String(part).padStart(i?2:4,'0')).join('-')
+  let added=0
+  saveProfile(profileKey(),data=>{
+    let book=data.books.find(book=>book.id==='workshop')
+    if(!book){book={id:'workshop',name:'工作台词汇',items:[]};data.books.push(book)}
+    for(const row of rows){
+      if(!row.meaning.trim()||book.items.some(word=>word.en.toLowerCase()===row.word.toLowerCase()&&word.zh===row.meaning.trim()))continue
+      book.items.push({id:crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),en:row.word,zh:row.meaning.trim(),example:row.sentence,due:today,added:today,reviews:0,speak:0,dictate:0,interval:0})
+      added++
+    }
+  })
+  status(added?'已将 '+added+' 个词加入「工作台词汇」。':'没有可加入的新词，请检查中文释义。')
+})
 
 async function saveOnAndroid(bridge,blob,filename,type) {
   if(transferringExport)throw new Error('请等待当前文件生成完毕。')
