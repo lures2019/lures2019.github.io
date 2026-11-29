@@ -1,7 +1,8 @@
 import {escape as e, normalized as norm, clock, localDay, dayOffset, parseTimed, pairTimed, wordTokens, wordFeedback} from './core.js?v=1.5.0'
-import {boards,sections,libraryView} from './exam-ui.js?v=1.5.0'
+import {boards,sections,libraryView} from './exam-ui.js?v=1.6.0'
 import {matchExamFiles, examMetadata, readExamSubtitles} from './exam-import.js?v=1.5.0'
 import {highlightedVocabulary, transcriptHtml, transcriptText} from './transcript-export.js?v=1.5.0'
+import {mobileStudy, ownerAccess, studyAccess, forgetStudyKey, verifyDesktop, privateCatalog, unlockPrivate, newStudyKey, privateAudio, privateCaptions, syncLibrary} from './private-library.js?v=1.6.0'
 
 const $ = id => document.getElementById(id)
 const page = $('page'), audio = $('audio'), modal = $('modal')
@@ -51,6 +52,7 @@ let s = readState()
 let sources = {}, lessons = [], ready = false, search = ''
 const examImports = new Map()
 let examPapers = [], clips = []
+let privatePapers = [], privateConnected = false, privateSyncing = false
 const index = new Map(), localMaterials = new Map(), attachments = new Map(), dictionaries = new Map()
 let current = null, cues = [], active = -1, loop = false, follow = true, transcriptLabel = ''
 let started = 0, lastMediaTime = 0, checkpoint = 0, pendingTime = 0, resumeAt = 0, mediaGeneration = 0
@@ -107,7 +109,7 @@ const goBtn = (label, view, classes = '', arg = '') => '<button class="btn ' + c
 const option = (key, title, at) => '<option value="' + e(key) + '"' + (String(at) === String(key) ? ' selected' : '') + '>' + e(title) + '</option>'
 const select = (field, label, options, current) => '<label class="field">' + label + '<select id="' + field + '">' + options.map(([k,v]) => option(k,v,current)).join('') + '</select></label>'
 const heading = (title, sub = '', actions = '') => '<div class="headrow"><div><h1 class="page-title">' + title + '</h1>' + (sub ? '<p class="page-sub">' + sub + '</p>' : '') + '</div>' + actions + '</div>'
-const allItems = () => [...lessons, ...clips, ...examPapers, ...examImports.values(), ...localMaterials.values()]
+const allItems = () => [...lessons, ...clips, ...examPapers, ...privatePapers, ...examImports.values(), ...localMaterials.values()]
 const grade = item => item.kind==='clip' ? '真人短句' : item.kind==='dialogue' ? '真人对话' : item.kind==='exam' ? boards[item.board]?.[0] || '考试听力' : item.kind==='local' ? '本机音频' : '双语短课'
 const type = item => (attachments.get(item.id)?.cues || item.cues)?.some(cue=>cue.en && cue.zh) ? '双语字幕' : '可附字幕'
 const episodeCard = item => '<button class="card episode" data-go="episode" data-key="' + e(item.id) + '"><span class="ep-top">' + art(item.cat) + '<span class="tag">' + type(item) + '</span></span><span class="ep-title" lang="' + (item.zh ? 'zh' : 'en') + '">' + e(item.zh || item.title) + '</span><small>' + e(item.zh ? item.title : grade(item)) + ' · ' + e(item.duration ? clock(item.duration) : grade(item)) + '</small></button>'
@@ -162,11 +164,12 @@ function detail(item) {
   const favorite = Boolean(s.favorites[item.id])
   const subtitleBox = s.mode === 'off' ? '<p class="notice">字幕已关闭。可继续盲听或打开字幕。</p>' :
     cues.length ? '<div id="transcript" class="transcript" aria-label="逐句字幕">' + cues.map(cueRow).join('') + '</div>' :
-    '<p class="notice">' + e(transcriptLabel || '这段暂无字幕。可导入已有的 SRT 或 VTT。') + '</p>'
+    '<p class="notice">' + e(transcriptLabel || ((item.captionsUrl || item.privateAudio) && !item.cues ? '正在读取字幕…' : '这段暂无字幕。可导入已有的 SRT 或 VTT。')) + '</p>'
   return '<div class="detail-head">' + art(item.cat) + '<div><h1 class="page-title">' + e(item.zh || item.title) + '</h1><div class="detail-meta"><span>' + e(item.zh ? item.title : grade(item)) + '</span><span class="tag">' + e(grade(item)) + '</span>' + (item.date ? '<time>' + e(item.date) + '</time>' : '') + '</div></div></div>' +
     '<div class="detail-body"><section class="panel"><div class="section-heading" style="margin-top:0"><h2>逐句精听</h2>' + btn(favorite ? '已收藏' : '收藏','favorite','outline','aria-pressed="' + favorite + '"') + '</div>' +
     '<div class="actions">' + btn(icon(audio.paused ? 'play' : 'pause') + '<span>' + (audio.paused ? '播放' : '暂停') + '</span>', 'toggle','primary','id="detail-play"') +
     (item.kind === 'local' || item.examOrigin === 'local' ? btn('导入字幕','attach','outline') : '') +
+    (item.captionsPending ? btn('检查字幕','refresh-captions','outline') : '') +
     (native && cues.some(cue=>cue.en) ? btn('逐句跟读','shadow-open','outline') : '') +
     (cues.length ? btn('导出听力原文','transcript-export','outline') : '') +
     '</div><div class="player-tools">' +
@@ -272,11 +275,27 @@ function selectEpisode(item, fromStart = false) {
   packedUrl=''
   const generation = ++mediaGeneration
   if (item.bytes) preparePackedAudio(item,generation)
-  else audio.src=native && item.online ? siteAudio+item.audio : item.audio
+  else if (!item.privateAudio) audio.src=native && item.online ? siteAudio+item.audio : item.audio
   audio.playbackRate = s.rate
   s.last = item.id
   persist()
   updateDock()
+  if (!attached && (item.captionsUrl || item.privateAudio) && !item.cues) loadEpisodeCaptions(item)
+}
+async function loadEpisodeCaptions(item) {
+  try {
+    const result = item.privateAudio ? await privateCaptions(item.remoteId) : await json(item.captionsUrl)
+    item.cues = Array.isArray(result.cues) ? result.cues : parseTimed(result.srt || '')
+    item.captionsPending = item.cues.length === 0
+    item.subtitleQuality = result.quality
+    if (current !== item || attachments.has(item.id)) return
+    cues = item.cues
+    transcriptLabel = item.captionsPending ? '这段双语字幕正在补齐。可以先听录音。' : ''
+  } catch {
+    if (current !== item || attachments.has(item.id)) return
+    transcriptLabel = '字幕暂时无法读取。可以先收听，或重新打开这段录音。'
+  }
+  if (route()[0] === 'episode' && key() === item.id) render()
 }
 function fetchClip(item) {
   if (clipBlobs.has(item.id)) {
@@ -339,6 +358,18 @@ async function playAudio(from) {
   if (!current) return
   const item=current, generation=mediaGeneration
   checkSleep()
+  if (item.privateAudio && !packedUrl) {
+    if (!packedPending) packedPending=privateAudio(item.remoteId).then(blob=>{
+      if(generation!==mediaGeneration)return false
+      packedUrl=URL.createObjectURL(blob)
+      audio.src=packedUrl
+      return true
+    }).catch(error=>{if(generation===mediaGeneration)toast(error.message);return false})
+    const playable=await packedPending
+    if(generation!==mediaGeneration)return
+    packedPending=null
+    if(!playable)return
+  }
   if (item.bytes && !packedUrl) {
     const playable=await (packedPending || preparePackedAudio(item,generation))
     if(!playable){
@@ -703,6 +734,32 @@ const actions = {
   'starter-lesson':()=>{const lesson=lessons.find(item=>item.id==='food-4');if(lesson){queue=[];go('episode',lesson.id)}},
   'exam-board':el=>{s.examFilters=examDefaults(el.dataset.key);persist();render()},
   'exam-import':examImportDialog, 'exam-batch':examBatchDialog,
+  'private-open':privateDialog,
+  'private-verify':()=>verifyDesktop().catch(error=>toast(error.message)),
+  'private-key':async ()=>{
+    try{
+      const {key,expires}=await newStudyKey()
+      message('平板听力密钥','<p class="muted">在平板或安卓浏览器的「私人听力」输入。有效期至 '+e(new Date(expires).toLocaleDateString('zh-CN'))+'。</p><input type="text" readonly value="'+e(key)+'" aria-label="听力密钥" onclick="this.select()">')
+    }catch(error){toast(error.message)}
+  },
+  'private-reload':()=>refreshPrivate().catch(error=>toast(error.message)),
+  'private-lock':()=>{
+    forgetStudyKey()
+    applyPrivate([])
+    if (current?.privateAudio) {
+      mediaGeneration += 1
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.load()
+      if(packedUrl)URL.revokeObjectURL(packedUrl)
+      packedUrl=''
+      current=null
+      $('dock').hidden=true
+    }
+    modal.close()
+    go('exam')
+  },
+  'refresh-captions':()=>{if(current)loadEpisodeCaptions(current)},
   'shadow-open':openShadow, 'shadow-listen':listenShadow, 'shadow-speak':speakShadow,
   'shadow-step':el=>stepShadow(Number(el.dataset.step)),
   'exam-favorite':el=>{const id=el.dataset.key;s.favorites[id]=!s.favorites[id];persist();render()},
@@ -733,6 +790,8 @@ document.addEventListener('submit', event => {
     case 'material-form': importMaterial(form,false);break
     case 'exam-import-form': importExam(form,f);break
     case 'exam-batch-form': importExamBatch(form,f);break
+    case 'private-key-form':
+      unlockPrivate(String(f.get('key') || '')).then(rows=>{applyPrivate(rows);modal.close();go('exam')}).catch(error=>toast(error.message));break
     case 'transcript-export-form': exportTranscript(form,f,event.submitter?.value);break
     case 'profile-form': saveProfile(f.get('name'));break
     case 'roadmap-form': saveRoadmap(f);break
@@ -746,6 +805,7 @@ document.addEventListener('submit', event => {
 })
 document.addEventListener('change',event=>{
   const {id,value,checked}=event.target
+  if(id==='private-folder'){syncPrivateFolder(event.target.files);return}
   if (event.target.closest('#transcript-export-form')) updateExportCount()
   const examFilter={'exam-year':'year','exam-group':'group','exam-kind':'kind'}[id]
   if(examFilter){s.examFilters={...examSettings(),[examFilter]:value};persist();render();$(id)?.focus();return}
@@ -816,6 +876,7 @@ async function init() {
   if(papers.status==='fulfilled') examPapers=papers.value
   allItems().forEach(item=>index.set(item.id,item))
   if(index.size){ready=true;render();maybeRemind()}
+  if(studyAccess()) refreshPrivate().catch(()=>{})
   const [shorts,imported]=await extra
   if(shorts.status==='fulfilled') clips=shorts.value
   if(imported.status==='fulfilled') imported.value.forEach(ingestMaterial)
@@ -1023,13 +1084,53 @@ function examSettings() {
   const previous=s.examFilters
   const board=previous?.board && Object.prototype.hasOwnProperty.call(boards,previous.board)?previous.board:({'4':'cet4','6':'cet6','65':'ielts'}[s.level] || 'cet4')
   if(previous?.board!==board) return examDefaults(board)
-  const hasYear=[...examImports.values()].some(item=>item.board===board && item.year===previous.year)
+  const hasYear=[...examImports.values(),...examPapers,...privatePapers].some(item=>item.board===board && (item.volume||item.year)===previous.year && item.examOrigin==='local')
   return {board,year:hasYear?previous.year:'all',group:Object.prototype.hasOwnProperty.call(sections[board],previous.group)?previous.group:'all',kind:previous.kind==='fav'?'fav':'all'}
 }
 function showExamLibrary() {
-  const view=libraryView({items:[...examImports.values(),...examPapers],settings:examSettings(),favorites:s.favorites})
+  const view=libraryView({items:[...examImports.values(),...examPapers,...privatePapers],settings:examSettings(),favorites:s.favorites,
+    privateButton:location.hostname==='lures2019.github.io'||native,privateConnected})
   libraryQueue=view.ids
   return view.html
+}
+function applyPrivate(rows) {
+  for (const item of privatePapers) index.delete(item.id)
+  privatePapers=rows.filter(item=>item?.kind==='exam' && Object.hasOwn(boards,item.board))
+  for (const item of privatePapers) index.set(item.id,item)
+  privateConnected=Boolean(studyAccess())
+}
+async function refreshPrivate() {
+  applyPrivate(await privateCatalog())
+  if(route()[0]==='exam')render()
+}
+function privateDialog() {
+  if(!mobileStudy && !ownerAccess()){
+    message('私人听力','<p class="muted">在电脑验证站主的 GitHub 账号。验证后可以同步资料并给平板生成密钥。</p>'+btn('使用 GitHub 验证','private-verify','primary'))
+    return
+  }
+  if(ownerAccess()){
+    message('私人听力','<p class="muted">'+privatePapers.length+' 条录音已同步。选择本机的「回声岛考试听力」文件夹可同步新增音频和字幕。</p>'+
+      '<label class="field">选择听力文件夹<input id="private-folder" type="file" webkitdirectory multiple'+(privateSyncing?' disabled':'')+'></label><p id="private-progress" role="status"></p><div class="actions">'+
+      btn('生成平板密钥','private-key','primary')+btn('刷新目录','private-reload','outline')+'</div>')
+    return
+  }
+  const content=form('<label class="field">听力密钥<input name="key" type="password" required autocomplete="off" autocapitalize="off" spellcheck="false"></label>',
+    '解锁私人听力','private-key-form')
+  message('私人听力',content+(studyAccess()?btn('锁定','private-lock','outline'):''))
+}
+async function syncPrivateFolder(files) {
+  if(privateSyncing || !files.length)return
+  privateSyncing=true
+  const progress=$('private-progress')
+  $('private-folder').disabled=true
+  try{
+    const result=await syncLibrary(files,(done,total,title)=>{if(progress)progress.textContent='已同步 '+done+' / '+total+' · '+title})
+    applyPrivate(result.rows)
+    if(route()[0]==='exam')render()
+    if(progress)progress.textContent='本次同步 '+result.synced+' 条'+(result.errors.length?'，'+result.errors.length+' 条待重试。'+result.errors[0]:'。')
+    toast('私人听力已更新，共 '+result.rows.length+' 条。')
+  }catch(error){if(progress)progress.textContent=error.message;toast(error.message)}
+  finally{privateSyncing=false;if($('private-folder'))$('private-folder').disabled=false}
 }
 function examImportDialog() {
   const board=examSettings().board
@@ -1272,3 +1373,4 @@ async function exportTranscript(form, data, format) {
 
 setInterval(maybeRemind,30000)
 init()
+
