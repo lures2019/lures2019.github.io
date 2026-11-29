@@ -5,7 +5,7 @@ import {verifyPublisher,publishingAllowed,works,workLink,publishWork} from './wo
 
 const $=id=>document.getElementById(id)
 let active='words', rows=[], image, imageUrl, outputUrl
-let activeOcr, tts, speechId=0
+let activeOcr, tts, speechId=0, transferringExport=false
 let gallery=[], pendingExports=[]
 const jobs=new Map()
 const status=text=>{$('workshop-status').textContent=text}
@@ -52,10 +52,34 @@ $('word-preview').oninput=event=>{
   if(field)rows[Number(event.target.dataset.row)][field]=event.target.value
 }
 
-function download(blob,filename,type,label,category) {
-  const url=URL.createObjectURL(blob)
-  Object.assign(document.createElement('a'),{href:url,download:filename}).click()
-  setTimeout(()=>URL.revokeObjectURL(url),2000)
+async function saveOnAndroid(bridge,blob,filename,type) {
+  if(transferringExport)throw new Error('请等待当前文件生成完毕。')
+  const mime=type==='pdf'?'application/pdf':'audio/wav'
+  if(!bridge.startExport(filename,mime,blob.size))throw new Error('请先关闭上一次的保存窗口，或缩短本次导出的内容。')
+  transferringExport=true
+  try{
+    const size=256*1024
+    for(let offset=0;offset<blob.size;offset+=size){
+      const base64=await new Promise((resolve,reject)=>{
+        const reader=new FileReader()
+        reader.onload=()=>resolve(reader.result.split(',')[1])
+        reader.onerror=()=>reject(new Error('无法读取导出文件。'))
+        reader.readAsDataURL(blob.slice(offset,offset+size,mime))
+      })
+      if(!bridge.appendExport(base64))throw new Error('无法写入导出文件。')
+    }
+    if(!bridge.finishExport())throw new Error('无法打开系统保存窗口。')
+  }catch(error){bridge.cancelExport();throw error}
+  finally{transferringExport=false}
+}
+
+async function download(blob,filename,type,label,category) {
+  if(window.EchoAndroid?.startExport)await saveOnAndroid(window.EchoAndroid,blob,filename,type)
+  else{
+    const url=URL.createObjectURL(blob)
+    Object.assign(document.createElement('a'),{href:url,download:filename}).click()
+    setTimeout(()=>URL.revokeObjectURL(url),2000)
+  }
   pendingExports=pendingExports.filter(file=>file.category===category && file.type!==type)
   pendingExports.push({blob,type,label,category})
   $('publish-current').disabled=false
@@ -70,7 +94,7 @@ function download(blob,filename,type,label,category) {
 $('export-pdf').onclick=()=>working($('export-pdf'),'正在排版 A4 讲义…',async()=>{
   const title=$('sheet-title').value.trim() || '英语词汇听写'
   await document.fonts?.ready
-  download(await printableVocabulary(title,rows),title+'.pdf','pdf','A4 讲义','words')
+  await download(await printableVocabulary(title,rows),title+'.pdf','pdf','A4 讲义','words')
   status('A4 PDF 已生成。')
 })
 
@@ -170,7 +194,7 @@ $('export-dictation').onclick=()=>working($('export-dictation'),'正在准备英
     const zh=await speech(row.meaning,'zh',1)
     parts.push(en,gap,en,gap,en,gap,zh,gap+1)
   }
-  download(wave(parts),'词汇听写.wav','wav','听写音频','words')
+  await download(wave(parts),'词汇听写.wav','wav','听写音频','words')
   status('听写音频已生成，每个英文词三遍，中文一遍。')
 })
 
@@ -201,7 +225,7 @@ $('export-reader').onclick=()=>working($('export-reader'),'正在准备英式朗
     status('正在朗读 '+(index+1)+' / '+sections.length)
     parts.push(await speech(part.text,'en',rate),part.pause)
   }
-  download(wave(parts),'英式短文朗读.wav','wav','英式朗读','reader')
+  await download(wave(parts),'英式短文朗读.wav','wav','英式朗读','reader')
   status('英式朗读音频已生成。')
 })
 
