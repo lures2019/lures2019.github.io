@@ -69,6 +69,26 @@ function daily(){
   const date=Math.floor(Date.parse(localDay()+'T00:00:00Z')/86400000)
   return weather[Math.floor(date/dayLines.length)%weather.length]+'。'+dayLines[date%dayLines.length]
 }
+function drawCurve(){
+  const plot=out.querySelector('#forgetting-curve')
+  if(!plot)return
+  const width=plot.getBoundingClientRect().width, height=118, ratio=Math.min(devicePixelRatio||1,2)
+  if(!width)return
+  plot.width=width*ratio;plot.height=height*ratio
+  const ctx=plot.getContext('2d')
+  if(!ctx)return
+  ctx.scale(ratio,ratio)
+  const marks=[100,68,52,42,34,28,23], x=i=>14+i*(width-28)/(marks.length-1), y=value=>height-9-value*(height-20)/100
+  ctx.strokeStyle='#43576a';ctx.lineWidth=1
+  for(const tick of [0,25,50,75,100]){ctx.beginPath();ctx.moveTo(14,y(tick));ctx.lineTo(width-14,y(tick));ctx.stroke()}
+  ctx.strokeStyle='#9be3d6';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x(0),y(marks[0]))
+  for(let i=1;i<marks.length;i++){
+    const middle=(x(i-1)+x(i))/2
+    ctx.bezierCurveTo(middle,y(marks[i-1]),middle,y(marks[i]),x(i),y(marks[i]))
+  }
+  ctx.stroke();ctx.fillStyle='#ffcd7c'
+  marks.forEach((value,i)=>{ctx.beginPath();ctx.arc(x(i),y(value),3.5,0,Math.PI*2);ctx.fill()})
+}
 function hero(){
   artStyle('pet')
   const g=growth(profile), weekWords=weeklyCards(cards()).length
@@ -79,15 +99,16 @@ function study(){
   const maximum=Math.max(1,...upcoming)
   const bars=(numbers,max,days)=>'<div class="chart" aria-hidden="true">'+numbers.map((number,i)=>'<div style="--bar:'+number/max*100+'%"><span>'+days[i]+'</span></div>').join('')+'</div>'
   const schedule=panel('未来 7 天复习量',bars(upcoming,maximum,['今天','明天','+2 天','+3 天','+4 天','+5 天','+6 天'])+'<p class="quiet-text">'+upcoming.map((number,i)=>dayOffset(i).slice(5)+' '+number+'词').join(' · ')+'</p>')
-  const curve=panel('艾宾浩斯遗忘曲线',bars([100,68,52,42,34,28,23],100,['刚学','20 分','1 小时','9 小时','1 天','2 天','7 天'])+'<p class="quiet-text">曲线示意记忆随时间下降。每次答对逐步拉长间隔，从 1 天排到 60 天。答错的词会提前回到复习队列。</p>')
+  const curve=panel('艾宾浩斯遗忘曲线','<canvas id="forgetting-curve" role="img" aria-label="从刚学到一周后，随时间下降的记忆强度示意曲线" style="width:100%;height:118px"></canvas><small style="display:flex;justify-content:space-between">'+['刚学','20 分','1 小时','9 小时','1 天','2 天','7 天'].map(x=>'<span>'+x+'</span>').join('')+'</small><p class="quiet-text">曲线示意记忆随时间下降。每次答对逐步拉长间隔，从 1 天排到 60 天。答错的词会提前回到复习队列。</p>')
   return header('复习与听写','先听，再写。中途可以重听，答完再看词义。')+'<div class="stack"><div class="grid">'+
     panel('在线听写','<p class="quiet-text">当前生词本 '+all.length+' 词，'+due.length+' 词到期，'+weakCards().length+' 个错词待重练。</p><div class="actions">'+button('听写到期词','start','dictation','primary')+button('听写错词','start','weak')+button('听写所有词','start','all')+'</div>'+(all.length?'':'<a href="./#books">去生词本添加词条</a>')+'<small>听写使用设备里的英语语音。题目和结果保存在当前档案。</small>')+schedule+'</div><div class="grid">'+curve+panel('最近需要再练的词',weakCards().slice(0,16).map(card=>'<p><strong>'+esc(card.en)+'</strong> · '+esc(card.zh)+' <small>错 '+q().weak[card.id].count+' 次</small></p>').join('')||'<p class="quiet-text">答错的词会出现在这里。</p>')+'</div></div>'
 }
 function lobby(){
+  artStyle('npc')
   const modes=[['normal','普通闯关','每一关检查一组词的两个方向。'],['endless','无尽远征','每波换场景和怪物。连续打过的波数计入战绩。'],['boss','每周首领','本周新增词全部双向复盘，断点续打。']]
-  return hero()+'<div class="stack"><div class="cards">'+modes.map(([key,title,line])=>'<article><h2>'+title+'</h2><p class="quiet-text">'+line+'</p>'+button('开始'+title,'start',key)+'</article>').join('')+'</div>'+
+  return hero()+'<div class="stack">'+(q().checkpoint?'<div>'+button('继续上次战斗','resume','','primary')+'</div>':'')+'<div class="cards">'+modes.map(([key,title,line])=>'<article><h2>'+title+'</h2><p class="quiet-text">'+line+'</p>'+button('开始'+title,'start',key)+'</article>').join('')+'</div>'+
     panel('探索地图','<div class="map">'+SCENES.map((scene,i)=>'<button data-action="scene" data-value="'+i+'" aria-pressed="'+(i===stage)+'"><strong>'+scene.name+'</strong><small>'+(i<q().unlocked?scene.detail:'待解锁 · '+scene.detail)+'</small></button>').join('')+'</div>')+
-    panel('港口营地','<div class="cards">'+PEOPLE.map(npc=>'<article><b aria-hidden="true">'+npc.icon+'</b><h3>'+npc.name+'</h3><small>'+npc.role+'</small>'+button('交谈','talk',npc.id)+'</article>').join('')+'</div><p class="npc-talk" id="npc-line" role="status"></p>')+'</div>'
+    panel('港口营地','<div class="cards npc-cards">'+PEOPLE.map((npc,i)=>'<article><div class="npc-portrait" style="--npc-position:'+(i*50)+'% 50%" aria-hidden="true"></div><h3>'+npc.name+'</h3><small>'+npc.role+'</small>'+button('交谈','talk',npc.id)+'</article>').join('')+'</div><p class="npc-talk" id="npc-line" role="status"></p>')+'</div>'
 }
 const box=(name,note,coin,value,icon,owned,chosen=false)=>'<article>'+icon+'<h3>'+name+'</h3><small>'+esc(note)+'</small>'+button(chosen?'已装备':owned?'装备':coin+' 星币','buy',value,chosen?'quiet':'')+'</article>'
 function market(){
@@ -151,7 +172,7 @@ function gameView(){
     (x.useVoice?button('▶ 重听','listen','','quiet'):'')+
     (controls||'<form id="answer" class="answer"><input name="answer" aria-label="输入答案" required spellcheck="false" autocomplete="off" maxlength="220"><button class="primary">确认答案</button></form>')+
     '<p class="feedback '+(game.ok===false?'bad':'good')+'" id="feedback" role="status">'+esc(game.feedback||'')+'</p>'+
-    '<div class="actions">'+button('看答案','reveal')+button('结束本轮','stop')+'</div></section>'
+    '<div class="actions">'+button('看答案','reveal')+button(game.mode==='dictation'?'结束听写':'存档并返回','stop')+'</div></section>'
   const belt=art?'<div class="toolbelt" aria-label="战斗道具">'+ITEMS.filter(i=>i.id!=='compass').map(item=>button(item.icon+' '+item.name+' · '+(q().inventory[item.id]||0),'use',item.id)).join('')+'</div>':''
   return header(title,game.boss?game.boss.rule:'')+'<div class="stack">'+sky+turn+belt+'</div>'
 }
@@ -176,10 +197,11 @@ function start(mode,wave=1,carry=0) {
   const mount=find(MOUNTS,q().mount), bonus=mount?.family%5
   const grown=growth(profile)
   const hp=(boss?Math.max(8,Math.ceil(queue.length/8)):6)+(bonus===1?1:0)+(grown.level>=3?1:0)
-  game={mode:set,boss,pool,total:queue.length,wave,scene:boss?(weekIndex()+wave*4)%SCENES.length:set==='endless'?(stage+wave-1)%SCENES.length:stage,hp,maxHp:hp,guard:(bonus===0?1:0)+(grown.level>=2?1:0),critical:0,bonus:0,correct:0,errors:0,streak:0,ok:true,feedback:'',over:pool.length===0,pass:pool.length===0,encountered:new Set(),freeHint:bonus===2?1:0,mountBonus:bonus,carry}
+  game={mode:set,boss,pool,total:queue.length,wave,scene:boss?(weekIndex()+wave*4)%SCENES.length:set==='endless'?(stage+wave-1)%SCENES.length:stage,hp,maxHp:hp,guard:(bonus===0?1:0)+(grown.level>=2?1:0),armor:boss?.style==='tide'?2:0,critical:0,bonus:0,correct:0,errors:0,streak:0,ok:true,feedback:'',over:pool.length===0,pass:pool.length===0,encountered:new Set(),freeHint:bonus===2?1:0,mountBonus:bonus,carry}
   if(!pool.length)game.feedback='本周首领的双向复盘已经完成。'
   if(location.hash!==(exercise?'#study':'#quest')) location.hash=exercise?'study':'quest'
   render()
+  checkpoint()
   if(current()?.useVoice && exercise) voice(current().card.en)
 }
 function playAnswer(value, reveal=false) {
@@ -202,6 +224,7 @@ function playAnswer(value, reveal=false) {
     game.correct++
     game.streak++
     game.feedback=(critical?'暴击！':'正确。')+' '+x.card.en+' · '+x.card.zh
+    if(game.boss?.style==='tide')game.armor=game.correct%3===0?2:Math.max(0,game.armor-1)
     if(game.streak%4===0 && growth(profile).level>=4){game.guard++;game.feedback+=' 小汐补上了护盾。'}
     if(game.boss?.style==='aurora'&&game.correct%4===0)game.scene=(game.scene+1)%SCENES.length
   }else{
@@ -211,7 +234,7 @@ function playAnswer(value, reveal=false) {
     if(game.mode!=='dictation'){
       game.pool.push(x)
       if(game.guard){game.guard--;game.feedback+=' 护盾挡住反击。'}
-      else game.hp=Math.max(0,game.hp-((game.boss?.style==='ember'||viewedMonster(game).trait==='反击')?2:1))
+      else game.hp=Math.max(0,game.hp-((game.boss?.style==='ember'||game.armor>0||viewedMonster(game).trait==='反击')?2:1))
     }
   }
   if(!game.hp || !game.pool.length){
@@ -226,8 +249,32 @@ function playAnswer(value, reveal=false) {
     }else if(!game.pass)game.feedback+=' 生命耗尽，可从错词再练。'
   }
   sound(game.over&&game.pass?'win':ok?(critical?'big':'hit'):'miss')
+  checkpoint()
   render()
   if(!game.over){out.querySelector('.enemy')?.classList.add(critical?'critical':ok?'hit':'');out.querySelector('#answer input')?.focus({preventScroll:true})}
+}
+function checkpoint(){
+  if(!game||game.mode==='dictation')return
+  save(state=>{
+    state.checkpoint=game.over?null:{...game,boss:undefined,week:week(),encountered:[...game.encountered],
+      pool:game.pool.map(({card,dir})=>({id:card.id,dir}))}
+  })
+}
+function resumeBattle(){
+  const stored=q().checkpoint
+  if(!stored||!['normal','endless','boss'].includes(stored.mode)||!Number.isInteger(stored.scene)||!SCENES[stored.scene]||
+    stored.mode==='boss'&&stored.week!==week()||!Array.isArray(stored.pool)){
+    save(state=>state.checkpoint=null);render();notice('这场战斗的存档已失效，可以开新一轮。');return
+  }
+  const byId=new Map(cards().map(card=>[card.id,card]))
+  const pool=stored.pool.filter(row=>byId.has(row?.id)&&['en-zh','zh-en'].includes(row.dir)).map(row=>({card:byId.get(row.id),dir:row.dir,key:row.id+':'+row.dir}))
+  if(!pool.length){save(state=>state.checkpoint=null);render();notice('存档中的词条已不在生词本。');return}
+  const numbers={}
+  for(const f of ['total','wave','hp','maxHp','guard','armor','critical','bonus','correct','errors','streak','freeHint','mountBonus'])numbers[f]=Number.isSafeInteger(stored[f])&&stored[f]>=0?Math.min(stored[f],100000):0
+  numbers.total=Math.max(numbers.total,pool.length);numbers.wave=Math.max(numbers.wave,1);numbers.maxHp=Math.max(numbers.maxHp,1);numbers.hp=Math.min(numbers.maxHp,Math.max(numbers.hp,1))
+  game={...numbers,mode:stored.mode,scene:stored.scene,pool,encountered:new Set(Array.isArray(stored.encountered)?stored.encountered:[]),
+    boss:stored.mode==='boss'?BOSSES[weekIndex()%BOSSES.length]:null,feedback:'已从存档继续。',ok:true}
+  render()
 }
 
 function useItem(key) {
@@ -244,13 +291,14 @@ function useItem(key) {
     elixir:()=>{game.hp=game.maxHp;sound('heal')},
     shield:()=>{game.guard+=2;sound('heal')},
     blade:()=>{game.critical++;sound('big')},
-    rune:()=>{game.bonus+=2;if(game.boss?.style==='tide')game.guard++;sound('big')},
+    rune:()=>{game.bonus+=2;game.armor=0;sound('big')},
     blink:()=>{game.pool.push(game.pool.shift());sound('hit')},
     hint:()=>{game.feedback='答案开头 '+(x.dir==='en-zh'?x.card.zh[0]:x.card.en.slice(0,2))+'…';sound('coin')}
   }
   game.feedback=item.name+'已生效。'
   game.ok=true
   actions[key]?.()
+  checkpoint()
   render()
 }
 function buy(selection){
@@ -329,6 +377,7 @@ function render(){
   document.querySelectorAll('[data-pane]').forEach(a=>a.setAttribute('aria-current',a.dataset.pane===pane?'page':'false'))
   const views={study,quest:lobby,shop:market,archive,rank:rankHtml,team:()=>team?.html()||header('邀请组队','正在准备邀请和语音服务。')}
   out.innerHTML=game?gameView():views[pane]()
+  drawCurve()
 }
 async function getNetwork() {
   if(network)return network
@@ -339,7 +388,7 @@ async function getNetwork() {
 async function getTeam(){
   if(!team){
     const api=await getNetwork(), {createTeam}=await import('./review-team.js?v=2.0.0')
-    team=createTeam(api,{cards,notice,voice,render:()=>{if(pane==='team')render()}})
+    team=createTeam(api,{cards,notice,voice,artStyle,render:()=>{if(pane==='team')render()}})
   }
   team.resume()
 }
@@ -365,13 +414,14 @@ function changed(){
   if(pane==='archive')getNetwork().then(()=>{if(pane==='archive')render()}).catch(()=>{})
 }
 window.addEventListener('hashchange',changed)
+window.addEventListener('resize',drawCurve,{passive:true})
 window.addEventListener('storage',event=>{if(event.key===id&&!game){profile=readProfile(id);render()}})
 out.addEventListener('click',event=>{
   const control=event.target.closest('[data-action]')
   if(!control)return
   const {action,value}=control.dataset
   const actions={
-    start:()=>start(value),stop:()=>{game=null;render()},listen:()=>{const x=current();if(x&&!voice(x.card.en))notice('系统英语语音不可用。')},
+    start:()=>start(value),stop:()=>{checkpoint();game=null;render()},resume:resumeBattle,listen:()=>{const x=current();if(x&&!voice(x.card.en))notice('系统英语语音不可用。')},
     reveal:()=>playAnswer('查看答案',true),
     choice:()=>playAnswer(value),'next-wave':()=>start('endless',game.wave+1),use:()=>useItem(value),
     pet:()=>{control.classList.remove('cheer');requestAnimationFrame(()=>control.classList.add('cheer'));notice(['小汐朝你摇摇尾巴。','小汐蹭了蹭你的手。','小汐把海玻璃放到了口袋里。'][sequence++%3])},
