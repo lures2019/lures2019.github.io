@@ -1,12 +1,13 @@
 import {escape as esc} from './core.js?v=1.5.0'
-import {parseWords,prepareVocabulary} from './workshop-words.js?v=1.7.1'
-import {printableVocabulary} from './workshop-pdf.js'
+import {parseWords,prepareVocabulary} from './workshop-words.js?v=2.1.0'
+import {printableVocabulary} from './workshop-pdf.js?v=2.1.0'
 import {verifyPublisher,publishingAllowed,works,workLink,publishWork} from './workshop-gallery.js'
 
 const $=id=>document.getElementById(id)
 let active='words', rows=[], image, imageUrl, outputUrl
 let activeOcr, tts, speechId=0, transferringExport=false
 let gallery=[], pendingExports=[]
+let dailyPacket=false
 const jobs=new Map()
 const status=text=>{$('workshop-status').textContent=text}
 
@@ -41,6 +42,7 @@ function previewWords() {
 }
 
 $('make-words').onclick=()=>working($('make-words'),'正在匹配音标和例句…',async()=>{
+  dailyPacket=false
   const input=parseWords($('source-words').value)
   if(!input.length)throw new Error('请先填写至少一个单词。')
   rows=await prepareVocabulary(input)
@@ -112,7 +114,7 @@ async function download(blob,filename,type,label,category) {
 $('export-pdf').onclick=()=>working($('export-pdf'),'正在排版 A4 讲义…',async()=>{
   const title=$('sheet-title').value.trim() || '英语词汇听写'
   await document.fonts?.ready
-  await download(await printableVocabulary(title,rows),title+'.pdf','pdf','A4 讲义','words')
+  await download(await printableVocabulary(title,rows,undefined,{practice:dailyPacket}),title+'.pdf','pdf','A4 讲义','words')
   status('A4 PDF 已生成。')
 })
 
@@ -281,3 +283,21 @@ $('publish-current').onclick=()=>working($('publish-current'),'正在发布到 G
   status('发布成功。访客现在可以在公开作品里查看。')
   await refreshGallery()
 })
+async function loadDaily(){
+ const action=new URL(location.href).searchParams.get('daily')
+ if(!['preview','pdf','wav'].includes(action))return
+ let packet
+ try{packet=JSON.parse(sessionStorage.getItem('echo-field.daily-export.v1')||'null')}catch{}
+ if(!packet||!Array.isArray(packet.entries)||!packet.entries.length)return
+ $('sheet-title').value=packet.title
+ $('source-words').value=packet.entries.map(([en,zh])=>en+' | '+zh).join('\n')
+ $('daily-return').hidden=false
+ await working($('make-words'),'正在匹配当天的音标与例句…',async()=>{
+  rows=await prepareVocabulary(packet.entries.map(([word,meaning])=>({word,meaning})))
+  dailyPacket=true
+  previewWords()
+  if(action==='pdf')await $('export-pdf').onclick()
+  if(action==='wav')await $('export-dictation').onclick()
+ })
+}
+loadDaily().catch(error=>status(error.message||'每日词表无法载入。'))
