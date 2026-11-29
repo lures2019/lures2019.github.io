@@ -1,7 +1,7 @@
 import {escape as esc, localDay, dayOffset} from './core.js?v=1.5.0'
 import {SCENES, ENEMIES, BOSSES, ITEMS, AVATARS, SKINS, PEOPLE, MOUNTS} from './review-world.js?v=2.3.0'
 import {profileKey, readProfile, saveProfile, allCards, accepts, questions, weeklyCards, weekStart, weekIndex, orderCards, gradeWord, growth} from './review-engine.js?v=2.1.0'
-import {worldFrame, previewFrame, director, petActions} from './review-experience.js?v=2.3.0'
+import {worldFrame, previewFrame, director, petActions} from './review-experience.js?v=2.3.1'
 import {recallChoices} from './review-choices.js?v=2.3.0'
 import {dailyRange,dailyPracticeSize,trackPractice} from './review-plan.js?v=2.3.0'
 import {detailsFor} from './review-word-fact.js?v=2.3.0'
@@ -11,7 +11,7 @@ const out=$('stage'), id=profileKey()
 let profile=readProfile(id), pane='', game=null, stage=0, shop='items', mountFamily=0, audioContext
 let network, networkPending, team, rank, networkError=''
 const stageDirector=director()
-let shelf, planner, focusShop='', rankFocus='', draftAvatar=''
+let shelf, planner, focusShop='', rankFocus='', draftAvatar='', portraitClose=false
 const artStyles=new Map()
 function artStyle(name){
   if(artStyles.has(name))return
@@ -148,7 +148,7 @@ function market(){
 function archive(){
   const a=avatar(), g=growth(profile)
   return header('航行档案','角色、进度和道具会随当前学习档案自动保存。')+
-    '<section class="panel archive">'+previewFrame()+
+    '<section class="panel archive">'+previewFrame('model',portraitClose)+
     (q().avatar?'<div class="actions">'+portrait(a,skin().hue)+'<div><h2>'+esc(q().name||a.name)+'</h2><small>'+a.name+' · '+a.gender+' · '+(network?.publicId||'正在读取角色 ID')+'</small></div></div>':'<h2>选择初始角色</h2>')+
     '<form id="avatar-form" class="stack"><div class="actions">'+AVATARS.filter(allowedAvatar).map(x=>'<label style="display:flex;align-items:center"><input type="radio" name="avatar" value="'+x.id+'" '+(x.id===(draftAvatar||a.id)?'checked':'')+'>'+portrait(x)+' '+x.name+' · '+x.gender+'</label>').join('')+'</div>'+
     '<label>角色名<input name="name" maxlength="20" value="'+esc(q().name)+'" placeholder="留空使用角色原名"></label><div><button class="primary">'+(q().avatar?'保存角色':'创建角色')+'</button></div></form>'+
@@ -548,7 +548,8 @@ function attachWorld(){
    const row=rank?.find(entry=>entry.id===rankFocus)||rank?.[0]
    item=find(AVATARS,row?.avatar)||avatar();accent=find(SKINS,row?.skin)||accent
   }else item=find(AVATARS,draftAvatar)||avatar()
-  stageDirector.mount(holder,{...base,kind:'preview',key:[pane,type,item.id,accent?.id].join('|'),subject:{type,data:item,skin:accent}})
+  const faceClose=pane==='archive'&&portraitClose
+  stageDirector.mount(holder,{...base,kind:'preview',key:[pane,type,item.id,accent?.id,faceClose].join('|'),faceClose,subject:{type,data:item,skin:accent}})
  }
 }
 function updateHud(x,z,distance,near){
@@ -676,6 +677,7 @@ out.addEventListener('click',event=>{
     starter:()=>{addWords('starter','冒险入门',[['bank','河岸'],['apple','苹果'],['improve','改善；提高'],['careful','小心的；谨慎的'],['river','河流'],['remember','记得']]);render();notice('已选入门词本。')},
     scene:()=>{const picked=Number(value);if(picked>=q().unlocked){notice('打通上一站或在商城购买航路罗盘。');return}stage=picked;render();notice('已选择 '+SCENES[stage].name)},
     talk:()=>talk(value),shop:()=>{shop=value;focusShop='';render()},buy:()=>buy(value),backup,
+    'portrait-view':()=>{portraitClose=!portraitClose;render();out.querySelector('.portraitToggle')?.focus({preventScroll:true})},
     sound:()=>{save(state=>state.sound=!state.sound);render()},effects:()=>{save(state=>state.compact=!state.compact);render()},
     rank:()=>rankings(),'publish-rank':()=>rankings(true),'rank-focus':()=>{rankFocus=value;render()}
   }

@@ -1,0 +1,17 @@
+MakeHuman derived head, eye, and hair assets for Echo Field
+
+Eye, hair, and skin diffuse textures from the MakeHuman System Assets CC0 pack:
+https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html
+https://files2.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip
+Assets used: young_asian_female, young_asian_male, long01, short04, brownlight,
+eyebrow003, and eyelashes02.
+
+Body base mesh, head morphs, blink morphs and HighPolyEyes from the MakeHuman
+Community repository revision a8bc2d54ff0ac92e78ff71431b1023eda42bf482.
+https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data
+Copyright holders at the 2020 CC0 release: Data Collection AB, Joel Palmius,
+and Jonas Hauquier. Creative Commons CC0 1.0 Universal:
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Echo Field adapts these assets for its original characters. Modifications include
+head extraction, expression and body morphs, hair and eye fitting, and quantization.

@@ -83,6 +83,7 @@
 .studyOverview{display:grid;grid-template-columns:minmax(290px,.9fr) minmax(0,1.1fr);align-items:start;gap:14px}
 .planGroup label{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .archive .showcase3d{height:clamp(285px,44vh,425px)}
+.portraitToggle{position:absolute;z-index:4;right:10px;top:10px;min-height:38px;background:#16262cdd;border-color:#a9936c;color:#f5dfb7;font-size:.86rem}
 .wordFact{min-width:0;margin:12px 0;padding:13px 15px;border:1px solid #648375;border-radius:12px;background:linear-gradient(135deg,#294840,#1c313a 90%);color:#f3eddf;overflow-wrap:anywhere}
 .wordFactTitle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}
 .wordFactTitle strong{font-size:clamp(1.25rem,3.3vw,1.72rem);letter-spacing:.025em;color:#ffe6b4}

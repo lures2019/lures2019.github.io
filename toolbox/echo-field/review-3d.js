@@ -1,8 +1,9 @@
 import * as T from './review-three.vendor.js?v=2.1.0'
 import {creature,platform,destroy} from './review-models.js?v=2.2.0'
 import {installRig,animateRig} from './review-rigged.js?v=2.2.0'
-import {jadeAvatar,jadePet,settleAvatar,settlePet} from './review-jade.js?v=2.3.0'
-import {jadeMount,jadeRelic,settleMount} from './review-beasts.js?v=2.3.0'
+import {jadeAvatar,jadePet,settleAvatar,settlePet} from './review-jade.js?v=2.3.1'
+import {jadeMount,jadeRelic,settleMount} from './review-beasts.js?v=2.3.1'
+import {loadHumanMeshes} from './review-human.js?v=2.3.1'
 
 const bound=(v,min,max)=>Math.max(min,Math.min(max,v))
 const flat=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
@@ -57,7 +58,17 @@ function shadow(root,size){
  mark.rotation.x=-Math.PI/2
  return mark
 }
-function light(scene,bay){
+function light(scene,bay,portrait){
+ if(portrait){
+  scene.add(new T.HemisphereLight(0xe6f1f9,0xa28b85,1.70))
+  const key=new T.DirectionalLight(0xffeadb,2.05)
+  key.position.set(-3.7,4.8,6.9);scene.add(key)
+  const fill=new T.DirectionalLight(0xeef3fb,1.10)
+  fill.position.set(4.5,1.5,5.7);scene.add(fill)
+  const rim=new T.DirectionalLight(0xcce7f0,1.92)
+  rim.position.set(4,4,-6);scene.add(rim)
+  return
+ }
  scene.add(new T.HemisphereLight(bay?0xb7d8ee:0xd1ebf8,0x776056,1.87))
  const key=new T.DirectionalLight(0xffd2a2,2.88)
  key.position.set(-5.8,8.5,7.7);scene.add(key)
@@ -145,7 +156,8 @@ function effect(color,type){
  }
  return node
 }
-export function createScene(){
+export async function createScene(){
+ await loadHumanMeshes()
  const touch=matchMedia('(pointer:coarse)').matches
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
  const renderer=new T.WebGLRenderer({antialias:!touch,alpha:false,powerPreference:'low-power'})
@@ -175,14 +187,14 @@ export function createScene(){
   scene.background=preview?backdrop():tone(hue,.27,.40)
   camera.fov=preview?37:48;camera.updateProjectionMatrix()
   scene.fog=preview?null:new T.FogExp2(tone(hue,.29,.36),.039)
-  light(scene,next.kind==='battle')
+  light(scene,next.kind==='battle',next.faceClose)
   root=new T.Group();scene.add(root);marks={};npcs={}
   player=rival=pet=model=prop=null
   if(preview){
    platform(root)
    const {type,data={},skin}=next.subject||{}
    model=next.kind==='pet'?jadePet(skin):type==='item'?jadeRelic(data):type==='mount'?jadeMount(data):type==='skin'?jadePet(data):jadeAvatar(data,skin)
-   root.add(model);rotation=type==='mount'?-.51:-.30
+   root.add(model);rotation=type==='mount'?-.51:next.faceClose?-.10:-.30
    const box=new T.Box3().setFromObject(model), dim=box.getSize(new T.Vector3())
    displayHeight=box.getCenter(new T.Vector3()).y
    displayRadius=Math.hypot(dim.x,dim.z)*.44
@@ -371,7 +383,7 @@ export function createScene(){
   if(model){
    const sleep=spec.kind==='pet'&&spec.pet?.action==='sleep'&&spec.pet.until>Date.now()
    const recent=spec.kind==='pet'&&Date.now()-(spec.pet?.at||0)<3600
-   if(!drag&&!spec.compact&&!reduced.matches)rotation+=dt*.24
+   if(!drag&&!spec.compact&&!spec.faceClose&&!reduced.matches)rotation+=dt*.24
    model.rotation.y=rotation
    const rig=model.userData
    if(rig.jadePet)settlePet(model,sleep?'sleep':recent?spec.pet.action:'idle',now/1000,recent)
@@ -381,9 +393,14 @@ export function createScene(){
     prop.visible=recent && (spec.pet.action==='play'||spec.pet.action==='feed')
     if(prop.visible){prop.position.y=spec.pet.action==='play'?.19+Math.abs(Math.sin(now*.008))*.67:.21;prop.rotation.z=now*.005}
    }
-   const dolly=Math.max(rig.jadePet?3.12:4.19,displayRadius/(.34*Math.max(.64,camera.aspect)))
-   camera.position.set(dolly*.24,displayHeight+dolly*.24,dolly*.96)
-   camera.lookAt(0,displayHeight,0)
+   if(spec.faceClose){
+    const distance=Math.max(1.02,.86/camera.aspect)
+    camera.position.set(distance*.06,1.975,distance);camera.lookAt(0,1.904,0)
+   }else{
+    const dolly=Math.max(rig.jadePet?3.12:4.19,displayRadius/(.34*Math.max(.64,camera.aspect)))
+    camera.position.set(dolly*.24,displayHeight+dolly*.24,dolly*.96)
+    camera.lookAt(0,displayHeight,0)
+   }
   }else{
    const speed=!strike&&!dodge?walking(dt):0
    const actionState=strike?{name:strike.kind,phase:(now-strike.start)/(strike.kind==='sweep'?510:620)}:

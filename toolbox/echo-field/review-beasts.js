@@ -1,5 +1,5 @@
 import * as T from './review-three.vendor.js?v=2.1.0'
-import {silk,lacquer,hue,joint,mesh,loft,strand,plate} from './review-jade.js?v=2.3.0'
+import {silk,lacquer,hue,joint,mesh,loft,strand,plate} from './review-jade.js?v=2.3.1'
 
 const palettes=[
  [0x607b80,0xded6c2,0xd08860],[0x527e9b,0xc2e5df,0xe4b28b],[0xb4817b,0xffeaca,0x8f607e],

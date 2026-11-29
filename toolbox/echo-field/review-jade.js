@@ -1,4 +1,5 @@
 import * as T from './review-three.vendor.js?v=2.1.0'
+import {humanHead} from './review-human.js?v=2.3.1'
 
 const ball=new T.SphereGeometry(1,24,16)
 const ring=new T.TorusGeometry(1,.075,8,36)
@@ -109,97 +110,103 @@ function hem(parent,mat,size,at,swing){
  n.rotation.z=swing
  return n
 }
+function pleatedSkirt(parent,color){
+ const strips=72, positions=[], colors=[], index=[]
+ const rows=[[.594,.295,.201],[.621,.291,.199],[.739,.258,.176],[.908,.219,.143],[.985,.197,.126]]
+ const main=new T.Color(color), lining=main.clone().lerp(new T.Color(0x080e1c),.45), stripe=new T.Color(0xa3a5a9)
+ for(let j=0;j<rows.length;j++){
+  const [y,width,depth]=rows[j]
+  for(let i=0;i<=strips;i++){
+   const angle=i/strips*Math.PI*2, valley=i%4===1, radius=valley?.938:1
+   positions.push(radius*width*Math.sin(angle),y,radius*depth*Math.cos(angle))
+   const tint=(valley?lining:main).clone()
+   if((j===1||i%9===0)&&j<rows.length-1)tint.lerp(stripe,valley?.09:.19)
+   colors.push(tint.r,tint.g,tint.b)
+   if(j<rows.length-1&&i<strips){const a=j*(strips+1)+i,b=a+strips+1;index.push(a,a+1,b,b,a+1,b+1)}
+  }
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geometry.setIndex(index);geometry.computeVertexNormals()
+ const fabric=silk(0xffffff,.91);fabric.vertexColors=true;fabric.side=T.DoubleSide
+ return mesh(parent,geometry,fabric)
+}
 export function jadeAvatar(data={},skin={},role=''){
  const i=profile(data,role)
- const [ink,ivory,warm,hairInk,jade]=coat[i]
+ const [ink,ivory,warm,,jade]=coat[i]
  const root=new T.Group(), rig=joint(root)
  const pale=silk(ivory), dark=silk(ink), stitch=lacquer(0xe0b981), lining=silk(warm,.62),
-  hair=silk(hairInk,.43), gleam=silk(new T.Color(hairInk).lerp(new T.Color(jade),.28),.44),
-  skinTone=silk([0xf0bea1,0xffcfb7,0xf5c1b1,0xdfa486][i%4],.82), warmSkin=silk(0xcd8b7c,.75),
+  tone=[0xebbd9f,0xffd5bf,0xf4c4b5,0xdfa98f][i%4],
+  skinTone=silk(tone,.82),
   gem=lacquer(skin.id&&skin.id!=='natural'?hue((skin.hue||24)+16,.56,.54):jade)
  const subtle=silk(new T.Color(ivory).lerp(new T.Color(0xbcb7a8),.36),.76)
  const feminine=data.gender==='女生'&&role!=='smith'||[1,2,4,6].includes(i)
- const waist=feminine?.18:.21
- loft(rig,[[.81,.128,.09],[.94,.20,.127],[1.13,waist,.122],[1.36,.235,.15],[1.49,.275,.133],[1.59,.16,.10],[1.65,.068,.064]],pale)
- loft(rig,[[.83,.171,.104],[.97,.209,.13],[1.10,.213,.146],[1.18,.205,.145],[1.21,.191,.136]],dark)
- loft(rig,[[1.08,.205,.146],[1.10,.225,.151],[1.19,.215,.151],[1.20,.20,.139]],lining)
- for(const side of [-1,1]){
-  strand(rig,[[side*.184,1.54,.131],[side*.097,1.41,.167],[-side*.104,1.25,.155]],[.023,.049,.019],side>0?stitch:dark,.55)
-  strand(rig,[[side*.085,1.64,.067],[side*.11,1.56,.138],[side*.144,1.51,.153]],[.025,.033,.012],dark,.75)
+ const academy=feminine&&!role, waist=feminine?.173:.211
+ const blouse=silk(academy?0xf0efe6:ivory,.82), jacket=silk(ink,.79)
+ const stockings=silk(0xe9e5dc,.86), shoe=silk(academy?0x252224:0x263038,.60)
+ loft(rig,[[.90,.147,.10],[.98,.20,.124],[1.13,waist,.110],[1.31,.213,.128],[1.43,.244,.143],[1.52,feminine?.246:.287,.122],[1.61,.152,.090],[1.665,.065,.063]],blouse)
+ if(academy){
+  pleatedSkirt(rig,[0x293747,0x313a4d,0x40344d,0x3c3540,0x34455a,0x3e493c,0x56364a][i]||0x313a4d)
+  loft(rig,[[.945,.205,.126],[.971,.211,.131],[.994,.201,.127]],jacket)
+  const bow=joint(rig,0,1.441,.145)
+  for(const side of [-1,1]){
+   strand(bow,[[0,0,0],[side*.068,.030,.010],[side*.10,.025,.003]],[.012,.030,.010],jacket,.31,15,8)
+   strand(bow,[[0,-.008,0],[side*.030,-.063,.006],[side*.056,-.105,-.011]],[.014,.025,.008],jacket,.34,13,7)
+  }
+  mesh(bow,'ball',jacket,0,0,.015,.021,.025,.012)
+ }else{
+  loft(rig,[[.86,.155,.095],[.99,.215,.131],[1.14,.217,.146],[1.22,.212,.14]],dark)
+  loft(rig,[[1.06,.211,.147],[1.084,.223,.150],[1.15,.214,.151],[1.16,.201,.136]],lining)
  }
- const charm=joint(rig,.031,1.145,.158)
- mesh(charm,'ring',stitch,0,0,0,.076,.076,.045)
- mesh(charm,'marker',gem,0,0,.023,.048,.073,.022)
- for(const side of [1,-1])strand(charm,[[side*.035,-.01,.009],[side*.081,-.078,.027],[side*.094,-.269,.035]],[.009,.016,.002],side>0?stitch:lining,.66)
- const cloak=joint(rig,0,1.41,-.124)
- const ribbons=[]
  for(const side of [-1,1]){
+  if(!academy)strand(rig,[[side*.184,1.54,.121],[side*.097,1.41,.153],[-side*.104,1.25,.132]],[.023,.037,.019],side>0?stitch:dark,.55)
+  strand(rig,[[side*.063,1.65,.063],[side*.109,1.566,.118],[side*.148,1.506,.138]],[.016,.030,.010],academy?subtle:dark,.62)
+ }
+ if(!academy){
+  const charm=joint(rig,.031,1.114,.151)
+  mesh(charm,'ring',stitch,0,0,0,.063,.063,.039)
+  mesh(charm,'marker',gem,0,0,.023,.043,.061,.022)
+  for(const side of [1,-1])strand(charm,[[side*.035,-.01,.009],[side*.081,-.078,.027],[side*.094,-.269,.035]],[.009,.012,.002],side>0?stitch:lining,.66)
+ }
+ const cloak=joint(rig,0,1.41,-.124)
+ if(!academy)for(const side of [-1,1]){
   const rear=hem(cloak,side>0?dark:subtle,i%3===0?.71:.87,[side*.12,-.18,0],side*.23)
-  const strip=hem(rig,side>0?pale:dark,feminine?.47:.40,[side*.144,1.085,.08],side*.17)
+  hem(rig,side>0?pale:dark,.40,[side*.144,1.085,.08],side*.17)
   strand(rear,[[side*.073,-.02,-.056],[side*.11,-.49,-.045],[side*.059,-.72,-.027]],[.010,.011,.002],stitch,.55,11,6)
-  ribbons.push(rear,strip)
  }
  const legs=[],knees=[],arms=[],elbows=[]
  for(const side of [-1,1]){
-  const hip=joint(rig,side*.135,.96,0);legs.push(hip)
-  loft(hip,[[-.50,.069,.077],[-.42,.076,.088],[-.16,.111,.104],[.025,.112,.093]],dark)
+  const hip=joint(rig,side*(academy?.115:.135),academy?1.015:.965,0);legs.push(hip)
+  if(academy)hip.scale.y=1.063
+  loft(hip,[[-.474,.062,.065],[-.405,.069,.078],[-.182,.084,.092],[.025,.105,.086]],academy?stockings:dark)
   const knee=joint(hip,0,-.44,0);knees.push(knee)
-  loft(knee,[[-.44,.068,.093,.032],[-.36,.073,.082],[-.17,.078,.078],[.03,.082,.077]],silk(0x222b39,.48))
-  mesh(knee,'ball',silk(0x29323a),0,-.423,.078,.080,.058,.133)
-  strand(knee,[[side*.052,-.12,.049],[side*.065,-.22,.049],[side*.055,-.36,.066]],[.008,.012,.007],stitch)
-  const arm=joint(rig,side*.247,1.48,0);arms.push(arm)
+  loft(knee,[[-.425,.049,.059,.015],[-.35,.052,.057],[-.205,.057,.067],[-.10,.066,.074],[.03,.067,.066]],academy?stockings:shoe)
+  mesh(knee,'ball',shoe,0,-.417,.065,.069,.057,.124)
+  if(academy){
+   mesh(knee,'ball',shoe,0,-.379,.051,.071,.016,.065)
+   mesh(knee,'box',stitch,.041*side,-.361,.054,.017,.008,.022)
+  }else strand(knee,[[side*.052,-.12,.049],[side*.061,-.22,.046],[side*.048,-.36,.056]],[.007,.008,.006],stitch)
+  const arm=joint(rig,side*(academy?.233:.258),1.48,0);arms.push(arm)
   arm.rotation.z=side*.18
-  loft(arm,[[-.27,.067,.070],[-.19,.10,.099],[-.076,.112,.118],[.033,.082,.087],[.067,.022,.025]],pale)
+  loft(arm,[[-.251,.052,.059],[-.19,.061,.065],[-.075,.077,.087],[.019,.093,.089],[.053,.053,.050],[.067,.015,.016]],blouse)
   const elbow=joint(arm,0,-.246,0);elbows.push(elbow)
-  loft(elbow,[[-.195,.072,.076],[-.166,.092,.092],[-.063,.144,.116],[.012,.075,.074]],side<0&&i%2===0?lining:dark)
-  loft(elbow,[[-.171,.079,.085],[-.150,.095,.096],[-.124,.114,.102]],stitch)
-  mesh(elbow,'ball',skinTone,0,-.244,.012,.061,.082,.051)
-  mesh(elbow,'ball',skinTone,-side*.046,-.227,.038,.024,.047,.035)
+  loft(elbow,[[-.204,.039,.045],[-.143,.044,.047],[-.061,.061,.065],[.018,.060,.064]],academy?blouse:jacket)
+  loft(elbow,[[-.213,.042,.049],[-.185,.045,.05],[-.167,.047,.051]],academy?subtle:stitch)
+  mesh(elbow,'ball',skinTone,0,-.245,.010,.043,.065,.028)
+  mesh(elbow,'ball',skinTone,-side*.033,-.231,.030,.014,.034,.018)
  }
- loft(rig,[[1.57,.058,.057],[1.73,.068,.057],[1.79,.079,.070]],skinTone)
- const head=joint(rig,0,1.91,0)
- loft(head,[[-.20,.039,.047,.059],[-.176,.090,.077,.049],[-.124,.151,.119,.024],[-.050,.190,.139,.013],
-  [.033,.199,.147,.009],[.122,.191,.136,0],[.186,.148,.112,-.005],[.220,.07,.053,-.012],[.225,.005,.006,-.012]],skinTone)
- mesh(head,'ball',hair,0,.062,-.064,.212,.232,.165)
- mesh(head,'ball',hair,0,.161,-.018,.205,.119,.176)
- mesh(head,'ball',skinTone,0,-.061,.158,.025,.037,.024)
- strand(head,[[-.044,-.119,.149],[-.014,-.124,.164],[.012,-.124,.164],[.037,-.115,.151]],[.003,.007,.003],warmSkin,.54,9,7)
- const eyes=[],hairTips=[]
- for(const side of [-1,1]){
-  eyes.push(iris(head,side*.084,-.017,.150,jade,side))
-  strand(head,[[side*.031,.052,.163],[side*.075,.064,.160],[side*.132,.052,.143]],[.003,.010,.003],hair,.60,9,7)
-  mesh(head,'ball',skinTone,side*.19,-.049,-.016,.033,.065,.032)
-  mesh(head,'ball',warmSkin,side*.202,-.049,.004,.011,.032,.015)
-  mesh(head,'ring',stitch,side*.204,-.112,.003,.026,.036,.027)
-  const lock=joint(head,side*.156,.19,-.035)
-  const long=i%2===1||feminine
-  strand(lock,[[0,0,0],[side*.051,-.090,-.028],[side*.063,-.251,-.035],[side*.048,long?-.57:-.33,-.01]],
-      [.094,.083,.058,.002],hair,.72)
-  strand(lock,[[side*.014,-.013,.044],[side*.055,-.14,.021],[side*.064,long?-.41:-.27,.009]],
-      [.024,.028,.002],gleam,.45)
-  hairTips.push(lock)
-  if(i===1||i===4||i===6||role==='keeper'){
-   mesh(head,'marker',gem,side*.136,.144,.124,.039,.063,.026).rotation.z=side*.28
-   strand(head,[[side*.09,.16,.109],[side*.197,.203,.08],[side*.259,.231,.075]],[.006,.011,.004],stitch,.45)
+ loft(rig,[[1.57,.104,.077],[1.657,.101,.074],[feminine?1.725:1.690,.086,.069]],blouse)
+ const head=joint(rig,0,1.91,0), {face,hair,lashes}=humanHead(head,feminine,i)
+ if(feminine){
+  for(const side of [-1,1])mesh(head,'ball',stitch,side*.133,-.111,.018,.010,.015,.009)
+  if(i===2||i===4||i===6){
+   const pin=joint(head,.125,.086,.112);pin.rotation.z=.31
+   mesh(pin,'marker',gem,0,0,0,.012,.043,.009)
+   mesh(pin,'ball',stitch,0,.041,0,.010,.010,.008)
   }
  }
- for(let f=0;f<6;f++){
-  const n=f-2.4
-  strand(head,[[n*.044+.024,.197,-.031],[n*.063+.038,.203,.078],[n*.058-.011,.142,.155],
-      [n*.071-.054,.030+Math.abs(n)*.009,.155]],[.087,.068,.042,.002],f===1||f===4?gleam:hair,.65)
- }
- if([0,3,5,7].includes(i)){
-  mesh(head,'ball',hair,0,.207,-.123,.113,.142,.104)
-  mesh(head,'ring',stitch,0,.284,-.126,.087,.041,.05)
- }else{
-  const ornament=joint(head,.12,.20,-.076);ornament.rotation.z=.42
-  for(let f=0;f<5;f++){
-   const angle=f*2*Math.PI/5
-   mesh(ornament,'ball',f%2?lining:pale,Math.sin(angle)*.046,Math.cos(angle)*.045,.043,.025,.041,.023).rotation.z=-angle
-  }
-  mesh(ornament,'ball',gem,0,0,.062,.024,.024,.019)
- }
- const staff=joint(elbows[1],.042,-.26,.044)
+ const staff=joint(elbows[1],.032,-.26,.040)
  staff.rotation.z=-.28
  if(!role){
   if(i%3===0){
@@ -218,7 +225,7 @@ export function jadeAvatar(data={},skin={},role=''){
    mesh(staff,'marker',gem,0,.08,.01,.038,.065,.024)
   }
  }
- root.userData={rig,head,arms,legs,knees,elbows,cloak,staff,eyes,hairTips,ribbons,jadeAvatar:true}
+ root.userData={rig,head,arms,legs,knees,elbows,cloak,staff,face,hair,lashes,jadeAvatar:true}
  return root
 }
 
@@ -234,7 +241,8 @@ export function settleAvatar(model,t,dt,pace=0,move=null){
  r.rig.rotation.y=ease(r.rig.rotation.y,wind*(-1.02+phase*2.2)+cast*.19)
  r.rig.rotation.z=ease(r.rig.rotation.z,dodge*.43+wind*(phase-.45)*.48+step*.065)
  r.rig.rotation.x=ease(r.rig.rotation.x,pace*.10+wind*.18+dodge*.23-cast*.12)
- r.rig.position.y=ease(r.rig.position.y,Math.abs(step)*.063-dodge*.36-wind*.12+cast*.075)
+ r.rig.position.y=ease(r.rig.position.y,Math.abs(step)*.063-dodge*.36-wind*.12+cast*.075+Math.sin(t*2.1)*.008)
+ r.head.rotation.y=ease(r.head.rotation.y,Math.sin(t*1.2)*.039*(1-pace))
  r.legs.forEach((leg,i)=>{
   const s=i?1:-1,progress=step*s
   leg.rotation.x=ease(leg.rotation.x,progress*.55+s*(wind*.22+dodge*.22))
@@ -248,9 +256,9 @@ export function settleAvatar(model,t,dt,pace=0,move=null){
  })
  r.staff.rotation.z=ease(r.staff.rotation.z,-.28+wind*(phase*3.79-.59)-cast*.33,19)
  r.cloak.rotation.x=ease(r.cloak.rotation.x,.04+pace*.36+wind*.31+.046*Math.sin(t*3.9))
- r.hairTips.forEach((strand,i)=>{strand.rotation.x=ease(strand.rotation.x,pace*.21+wind*.38+.048*Math.sin(t*4+i))})
  const blink=.11+Math.min(1,Math.abs(Math.sin(t*.77))*16)*.89
- r.eyes.forEach(eye=>eye.scale.y=blink)
+ r.face.morphTargetInfluences[0]=r.lashes.morphTargetInfluences[0]=1-blink
+ r.hair.rotation.x=ease(r.hair.rotation.x,pace*.015+wind*.021)
 }
 
 const petPalettes={

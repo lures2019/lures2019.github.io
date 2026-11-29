@@ -19,14 +19,15 @@ export function worldFrame({scene,title,people,battle,phase}){
     click('<b>闪避</b><small>空格</small>','evade','','class="evade"'+(phase==='danger'?' aria-describedby="feedback"':''))+'</div>':
     '<div class="interactStrip">'+click('附近互动 · F','interact')+'</div>')+'</div></div></section>'
 }
-export function previewFrame(kind='model'){
- return '<div class="showcase3d '+(kind==='pet'?'habitat':'')+'"><div class="worldSurface" data-scene><p class="sceneLoader" role="status">正在载入 3D 展台…</p></div><span class="turnHint">拖动旋转</span></div>'
+export function previewFrame(kind='model',portrait=null){
+ return '<div class="showcase3d '+(kind==='pet'?'habitat':'')+'"><div class="worldSurface" data-scene><p class="sceneLoader" role="status">正在载入 3D 展台…</p></div>'+
+  (portrait===null?'':click(portrait?'看全身':'面部特写','portrait-view','','class="portraitToggle" aria-pressed="'+portrait+'"'))+'<span class="turnHint">拖动旋转</span></div>'
 }
 export function director(){
  let canvas=null, pending, failed=false, lastHost
  async function prepare(){
   if(canvas||failed)return canvas
-  pending ||= import('./review-3d.js?v=2.3.0').then(({createScene})=>{canvas=createScene();return canvas}).catch(()=>{failed=true;return null})
+  pending ||= import('./review-3d.js?v=2.3.1').then(({createScene})=>createScene()).then(scene=>canvas=scene).catch(()=>{failed=true;return null})
   return pending
  }
  function mount(host,spec){
