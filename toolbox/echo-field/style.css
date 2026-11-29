@@ -200,3 +200,8 @@ dialog::backdrop{background:#14281f85}
   mark.print-word-gold,mark.print-word-sage{color:#18261d;text-decoration:underline;text-decoration-color:#80661b;text-underline-offset:1px;padding:0 1px;border-radius:2px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   mark.print-word-gold{background:#f7e7a7}mark.print-word-sage{background:#d8e8cf;text-decoration-color:#436347}
 }
+
+.shadow-panel p{margin:0}
+.shadow-sentence{font-family:var(--title);font-size:clamp(21px,5vw,28px);line-height:1.35}
+.shadow-result{display:grid;gap:7px;padding:14px;border:1px solid var(--line);border-radius:11px;background:#edf2e8}
+.shadow-result strong{color:#163c31;font-size:18px}
