@@ -7,7 +7,7 @@ import {mobileStudy, ownerAccess, studyAccess, forgetStudyKey, verifyDesktop, pr
 const $ = id => document.getElementById(id)
 const page = $('page'), audio = $('audio'), modal = $('modal')
 const siteAudio = 'https://lures2019.github.io/toolbox/echo-field/'
-const androidDownload = location.hostname === 'lures2019.github.io' ? 'https://treehouse-vault.vault-cloud.workers.dev/api/echo/android.apk' : 'echo-field.apk'
+const androidDownload = location.hostname === 'lures2019.github.io' ? 'echo-field-android-2-1-0.apk' : 'echo-field.apk'
 const native = window.EchoAndroid, profileKey = 'echo-field.profiles.v1'
 let privateReadyUntil = 0
 const profiles = (() => {
