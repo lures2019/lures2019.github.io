@@ -1,4 +1,4 @@
-import {escape as e, normalized, clock, wordTokens} from './core.js?v=1.4.0'
+import {escape as e, normalized, clock, wordTokens} from './core.js?v=1.5.0'
 
 const colors = new Set(['gold','sage'])
 

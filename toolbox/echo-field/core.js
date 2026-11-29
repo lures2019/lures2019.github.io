@@ -45,18 +45,44 @@ export function pairTimed(en, zh) {
     return {...cue, zh: matched.join(' ') || cue.zh}
   })
 }
-export function wordScore(expected, spoken) {
-  const a = normalized(expected).split(' ').filter(Boolean)
-  const b = normalized(spoken).split(' ').filter(Boolean)
-  if (!a.length) return 0
-  let row = Array.from({length:b.length + 1}, (_, i) => i)
-  a.forEach((word, i) => {
-    const next = [i + 1]
-    b.forEach((answer, j) => { next[j + 1] = Math.min(row[j + 1] + 1, next[j] + 1, row[j] + Number(word !== answer)) })
-    row = next
-  })
-  return Math.max(0, Math.round(100 * (1 - row[b.length] / a.length)))
+const contractions = {
+  "i'm":"i am", "you're":"you are", "we're":"we are", "they're":"they are",
+  "it's":"it is", "that's":"that is", "there's":"there is", "what's":"what is",
+  "can't":"can not", "cannot":"can not", "won't":"will not", "let's":"let us"
 }
+function spokenWords(text) {
+  return normalized(text).split(' ').filter(Boolean).flatMap(word => {
+    const expanded = Object.prototype.hasOwnProperty.call(contractions, word) ? contractions[word] :
+      word.replace(/n't$/, ' not').replace(/'ll$/, ' will').replace(/'ve$/, ' have')
+    return expanded.split(' ')
+  })
+}
+export function wordFeedback(expected, spoken) {
+  const reference = spokenWords(expected)
+  const answer = spokenWords(spoken)
+  if (!reference.length) return {score:0, words:[], extra:[]}
+  const distances = Array.from({length:reference.length+1}, (_, i) => [i])
+  for (let j=1;j<=answer.length;j++) distances[0][j]=j
+  for (let i=1;i<=reference.length;i++) {
+    for (let j=1;j<=answer.length;j++) {
+      distances[i][j]=Math.min(distances[i-1][j]+1,distances[i][j-1]+1,
+        distances[i-1][j-1]+Number(reference[i-1]!==answer[j-1]))
+    }
+  }
+  const words=[], extra=[]
+  let i=reference.length, j=answer.length
+  const errors=distances[i][j]
+  while (i || j) {
+    if (i && j && distances[i][j]===distances[i-1][j-1]+Number(reference[i-1]!==answer[j-1])) {
+      const word=reference[--i], heard=answer[--j]
+      words.push({word, heard, status:word===heard?'match':'different'})
+    } else if (i && distances[i][j]===distances[i-1][j]+1) {
+      words.push({word:reference[--i], status:'missing'})
+    } else extra.push(answer[--j])
+  }
+  return {score:Math.max(0,Math.round(100*(1-errors/reference.length))),words:words.reverse(),extra:extra.reverse()}
+}
+export const wordScore = (expected, spoken) => wordFeedback(expected, spoken).score
 
 export function listeningBlanks(sentence, mode) {
   const tokens = sentence.split(/(\s+)/).filter(Boolean)

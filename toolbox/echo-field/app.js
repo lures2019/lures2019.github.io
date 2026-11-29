@@ -1,9 +1,11 @@
-import {escape as e, normalized as norm, clock, localDay, dayOffset, parseTimed, pairTimed, wordTokens} from './core.js?v=1.4.0'
-import {boards,sections,libraryView} from './exam-ui.js?v=1.4.0'
-import {highlightedVocabulary, transcriptHtml, transcriptText} from './transcript-export.js?v=1.4.0'
+import {escape as e, normalized as norm, clock, localDay, dayOffset, parseTimed, pairTimed, wordTokens, wordFeedback} from './core.js?v=1.5.0'
+import {boards,sections,libraryView} from './exam-ui.js?v=1.5.0'
+import {matchExamFiles, examMetadata, readExamSubtitles} from './exam-import.js?v=1.5.0'
+import {highlightedVocabulary, transcriptHtml, transcriptText} from './transcript-export.js?v=1.5.0'
 
 const $ = id => document.getElementById(id)
 const page = $('page'), audio = $('audio'), modal = $('modal')
+const siteAudio = 'https://lures2019.github.io/toolbox/echo-field/'
 const native = window.EchoAndroid, profileKey = 'echo-field.profiles.v1'
 const profiles = (() => {
   try {
@@ -40,7 +42,7 @@ const navigation = [['home','首页'],['library','听力馆'],['exam','考试听
 const defaults = () => ({
   level:'4', mode:'both', font:22, rate:1, goal:12, remind:'', minor:true, roadmap:null, examFilters:null, examResults:{},
   library:{cat:'all', kind:'all', level:'all', show:36}, history:{}, marks:{}, highlights:{}, favorites:{}, events:{}, wins:{},
-  books:[{id:'words', name:'我的生词', items:[]}, {id:'phrases', name:'常用短语', items:[]}], last:''
+  shadowing:{}, books:[{id:'words', name:'我的生词', items:[]}, {id:'phrases', name:'常用短语', items:[]}], last:''
 })
 function readState() {
   try { return {...defaults(), ...JSON.parse(localStorage.getItem(storageKey) || '{}')} } catch { return defaults() }
@@ -53,7 +55,10 @@ const index = new Map(), localMaterials = new Map(), attachments = new Map(), di
 let current = null, cues = [], active = -1, loop = false, follow = true, transcriptLabel = ''
 let started = 0, lastMediaTime = 0, checkpoint = 0, pendingTime = 0, resumeAt = 0, mediaGeneration = 0
 let bookId = s.books[0]?.id || '', flashIndex = 0, reveal = false
-let packedUrl = '', packedPending = null, packedController = null
+let packedUrl = '', packedPending = null
+const clipBlobs = new Map(), clipReads = new Map()
+let prefetchedFrom = '', catalogPending = true
+let shadow = null, shadowPreview = null, voiceBusy = false
 const external = ' target="_blank" rel="noopener noreferrer"'
 function signal(ms = 12000) {
   if (AbortSignal.timeout) return AbortSignal.timeout(ms)
@@ -103,7 +108,7 @@ const option = (key, title, at) => '<option value="' + e(key) + '"' + (String(at
 const select = (field, label, options, current) => '<label class="field">' + label + '<select id="' + field + '">' + options.map(([k,v]) => option(k,v,current)).join('') + '</select></label>'
 const heading = (title, sub = '', actions = '') => '<div class="headrow"><div><h1 class="page-title">' + title + '</h1>' + (sub ? '<p class="page-sub">' + sub + '</p>' : '') + '</div>' + actions + '</div>'
 const allItems = () => [...lessons, ...clips, ...examPapers, ...examImports.values(), ...localMaterials.values()]
-const grade = item => item.kind==='clip' ? '真人短句' : item.kind==='exam' ? boards[item.board]?.[0] || '考试听力' : item.kind==='local' ? '本机音频' : '双语短课'
+const grade = item => item.kind==='clip' ? '真人短句' : item.kind==='dialogue' ? '真人对话' : item.kind==='exam' ? boards[item.board]?.[0] || '考试听力' : item.kind==='local' ? '本机音频' : '双语短课'
 const type = item => (attachments.get(item.id)?.cues || item.cues)?.some(cue=>cue.en && cue.zh) ? '双语字幕' : '可附字幕'
 const episodeCard = item => '<button class="card episode" data-go="episode" data-key="' + e(item.id) + '"><span class="ep-top">' + art(item.cat) + '<span class="tag">' + type(item) + '</span></span><span class="ep-title" lang="' + (item.zh ? 'zh' : 'en') + '">' + e(item.zh || item.title) + '</span><small>' + e(item.zh ? item.title : grade(item)) + ' · ' + e(item.duration ? clock(item.duration) : grade(item)) + '</small></button>'
 function home() {
@@ -119,7 +124,7 @@ function home() {
 }
 function library() {
   const f=s.library, needle=search.trim().toLowerCase()
-  const kinds={all:'全部材料',clip:'真人短句',lesson:'双语短课',exam:'考试听力',local:'本机导入',fav:'收藏'}
+  const kinds={all:'全部材料',clip:'真人短句',dialogue:'真人对话',lesson:'双语短课',exam:'考试听力',local:'本机导入',fav:'收藏'}
   if (!(f.kind in kinds)) f.kind='all'
   const available=allItems().filter(item=>
     (f.cat==='all'||item.cat===f.cat) &&
@@ -152,6 +157,7 @@ function cueRow(cue, i) {
     (s.mode === 'zh' && !cue.zh ? '<p class="zh">此句暂无中文字幕</p>' : '') + '</div></div>'
 }
 function detail(item) {
+  if (!item && catalogPending) return '<p class="loading">正在打开听力…</p>'
   if (!item) return heading('找不到这集') + goBtn('返回听力馆','library','primary')
   const favorite = Boolean(s.favorites[item.id])
   const subtitleBox = s.mode === 'off' ? '<p class="notice">字幕已关闭。可继续盲听或打开字幕。</p>' :
@@ -161,6 +167,7 @@ function detail(item) {
     '<div class="detail-body"><section class="panel"><div class="section-heading" style="margin-top:0"><h2>逐句精听</h2>' + btn(favorite ? '已收藏' : '收藏','favorite','outline','aria-pressed="' + favorite + '"') + '</div>' +
     '<div class="actions">' + btn(icon(audio.paused ? 'play' : 'pause') + '<span>' + (audio.paused ? '播放' : '暂停') + '</span>', 'toggle','primary','id="detail-play"') +
     (item.kind === 'local' || item.examOrigin === 'local' ? btn('导入字幕','attach','outline') : '') +
+    (native && cues.some(cue=>cue.en) ? btn('逐句跟读','shadow-open','outline') : '') +
     (cues.length ? btn('导出听力原文','transcript-export','outline') : '') +
     '</div><div class="player-tools">' +
     select('sub-mode','字幕',[['both','中英双语'],['en','仅英语'],['zh','仅中文'],['off','关闭字幕']],s.mode) +
@@ -168,7 +175,7 @@ function detail(item) {
     select('subtitle-size','字号',[16,19,22,26,30,36].map(n=>[n,n+' px']),s.font) +
     (cues.length ? btn(loop ? '单句循环已开' : '单句循环','loop','outline','aria-pressed="' + loop + '"')  +
       '<label class="field">跟随播放 <input id="follow" type="checkbox" ' + (follow ? 'checked' : '') + '></label>' : '') +
-    '</div>' + (cues.some(cue=>cue.en) && ['both','en'].includes(s.mode) ? highlightTools() : '') + subtitleBox + '</section><aside class="stack">' +
+    '</div>' + (item.subtitleQuality==='draft' && !attachments.has(item.id) ? '<p class="muted">自动字幕待校对。</p>' : '') + (cues.some(cue=>cue.en) && ['both','en'].includes(s.mode) ? highlightTools() : '') + subtitleBox + '</section><aside class="stack">' +
     '<section class="panel stack"><h2>播放方式</h2><div class="player-tools playback">' + select('play-mode','队列',playModes,s.playMode || 'sequence') +
     btn('定时停止','sleep','outline') + '</div><p class="muted" id="playback-status">' + e(playbackStatus()) + '</p><div class="actions">' +
     btn('上一段','previous','outline') + btn('下一段','next','outline') + '</div></section></aside></div>'
@@ -214,7 +221,7 @@ function moveEpisode(step, manual = false) {
 }
 function updateCues(force = false) {
   const old = active
-  if (loop && active >= 0 && audio.currentTime >= cues[active]?.end && !audio.paused) audio.currentTime = cues[active].start
+  if (!shadowPreview && loop && active >= 0 && audio.currentTime >= cues[active]?.end && !audio.paused) audio.currentTime = cues[active].start
   let left = 0, right = cues.length
   while (left < right) {
     const middle = (left + right) >> 1
@@ -257,7 +264,7 @@ function selectEpisode(item, fromStart = false) {
   if (!queue.includes(item.id)) {
     queue=allItems().filter(ep=>ep.kind===item.kind && (item.kind==='exam'?ep.board===item.board:ep.cat===item.cat)).map(ep=>ep.id)
   }
-  packedController?.abort()
+  shadowPreview=null
   packedPending=null
   audio.removeAttribute('src')
   audio.load()
@@ -265,41 +272,70 @@ function selectEpisode(item, fromStart = false) {
   packedUrl=''
   const generation = ++mediaGeneration
   if (item.bytes) preparePackedAudio(item,generation)
-  else audio.src=item.audio
+  else audio.src=native && item.online ? siteAudio+item.audio : item.audio
   audio.playbackRate = s.rate
   s.last = item.id
   persist()
   updateDock()
 }
-function preparePackedAudio(item,generation) {
-  const abort = new AbortController()
-  packedController=abort
-  const timer=setTimeout(()=>abort.abort(),18000)
+function fetchClip(item) {
+  if (clipBlobs.has(item.id)) {
+    const cached=clipBlobs.get(item.id)
+    clipBlobs.delete(item.id)
+    clipBlobs.set(item.id,cached)
+    return Promise.resolve(cached)
+  }
+  if (clipReads.has(item.id)) return clipReads.get(item.id)
   const [offset,length]=item.bytes
-  const path=native?'https://lures2019.github.io/toolbox/echo-field/'+item.audio:item.audio
-  const parsed=fetch(path,{headers:{Range:'bytes='+offset+'-'+(offset+length-1)},signal:abort.signal}).then(async response=>{
-    if(!response.ok) throw Error('Audio unavailable')
-    const received=await response.arrayBuffer()
-    const bytes=response.status===206?received:received.slice(offset,offset+length)
-    if(bytes.byteLength!==length) throw Error('Invalid audio range')
-    if(generation!==mediaGeneration) return false
-    packedUrl=URL.createObjectURL(new Blob([bytes],{type:'audio/mpeg'}))
+  const url=native?siteAudio+item.audio:item.audio
+  const pending=fetch(url,{headers:{Range:'bytes='+offset+'-'+(offset+length-1)},signal:signal(18000)}).then(async response=>{
+    if (!response.ok) throw Error('Audio unavailable')
+    const pack=await response.arrayBuffer()
+    const bytes=response.status===206?pack:pack.slice(offset,offset+length)
+    if (bytes.byteLength!==length) throw Error('Invalid audio range')
+    const blob=new Blob([bytes],{type:'audio/mpeg'})
+    clipBlobs.set(item.id,blob)
+    if (clipBlobs.size>8) clipBlobs.delete(clipBlobs.keys().next().value)
+    return blob
+  }).catch(()=>null).finally(()=>clipReads.delete(item.id))
+  clipReads.set(item.id,pending)
+  return pending
+}
+function preparePackedAudio(item,generation) {
+  const apply=blob=>{
+    if(generation!==mediaGeneration)return false
+    if(!blob){packedPending=null;return false}
+    packedUrl=URL.createObjectURL(blob)
     audio.src=packedUrl
     packedPending=null
     return true
-  }).catch(()=>{
-    if(generation===mediaGeneration) packedPending=null
-    return false
-  }).finally(()=>clearTimeout(timer))
-  packedPending=parsed
-  return parsed
+  }
+  const cached=clipBlobs.get(item.id)
+  if(cached){apply(cached);return Promise.resolve(true)}
+  packedPending=fetchClip(item).then(apply)
+  return packedPending
+}
+function prefetchNextClip() {
+  if(native || document.hidden || navigator.connection?.saveData ||
+    ['2g','slow-2g'].includes(navigator.connection?.effectiveType) || prefetchedFrom===current?.id) return
+  const mode=s.playMode
+  if (mode==='stop'||mode==='one'||shadowPreview) return
+  const position=queue.indexOf(current?.id)
+  if(position<0) return
+  const next=index.get(queue[position+1] || (mode==='list'?queue[0]:null))
+  if(!next?.bytes || next.id===current.id) return
+  prefetchedFrom=current.id
+  const item=current
+  const prefetch=()=>{if(current===item && !audio.paused && !document.hidden)fetchClip(next)}
+  if ('requestIdleCallback' in window) requestIdleCallback(prefetch,{timeout:1200})
+  else setTimeout(prefetch,650)
 }
 function seekTo(time) {
   if (!current) return
   audio.currentTime = Math.max(0,Math.min(Number.isFinite(audio.duration) ? audio.duration : Infinity,time))
   updateCues(true)
 }
-async function playAudio() {
+async function playAudio(from) {
   if (!current) return
   const item=current, generation=mediaGeneration
   checkSleep()
@@ -312,6 +348,7 @@ async function playAudio() {
   }
   if(generation!==mediaGeneration)return
   if(audio.error) audio.load()
+  if(Number.isFinite(from)){resumeAt=0;seekTo(from)}
   audio.play().catch(()=>{if(generation===mediaGeneration)toast('音频暂时无法播放，请重试。')})
 }
 function flushProgress() {
@@ -338,14 +375,17 @@ function tick() {
   started = audio.paused || audio.seeking ? 0 : now
   lastMediaTime = audio.currentTime
   if (now - checkpoint > 7000) { flushProgress(); checkpoint = now }
+  if (shadowPreview && audio.currentTime>=shadowPreview.end && !audio.ended) stopShadowPreview()
   if (cues.length) updateCues()
   if (sleepUntil) checkSleep()
 }
 audio.addEventListener('timeupdate',tick)
+audio.addEventListener('playing',prefetchNextClip)
 audio.addEventListener('play', () => { started = performance.now(); lastMediaTime = audio.currentTime; updateDock() })
 audio.addEventListener('pause', () => { started = 0; flushProgress(); updateDock() })
 audio.addEventListener('seeking', () => { started = 0 })
 audio.addEventListener('ended', () => {
+  if(shadowPreview){stopShadowPreview();flushProgress();updateDock();return}
   flushProgress()
   updateDock()
   if (current?.kind === 'lesson') record(0,15,0,'listen:' + current.id)
@@ -390,7 +430,7 @@ function ingestMaterial(data) {
     delete added.blob
     localMaterials.set(added.id,added)
     index.set(added.id,added)
-  } else attachments.set(data.id,data)
+  } else attachments.set(data.targetId || data.id,data)
 }
 function message(title, content) {
   $('modal-body').innerHTML = '<div class="modal-header"><h2 id="modal-title">' + title + '</h2>' + btn(icon('close'),'close','quiet','aria-label="关闭"') + '</div>' + content
@@ -420,7 +460,8 @@ async function importMaterial(f, attach) {
     const merged = pairTimed(first?.size ? parseTimed(await first.text(), second?.size ? 'en' : 'auto') : [],
       second?.size ? parseTimed(await second.text(),'zh') : [])
     if ((first?.size || second?.size || attach) && !merged.length) throw Error('没有读到有效时间轴。请检查字幕格式。')
-    const data = {id:attach ? target.id : 'local-' + uid(), cues:merged, label:'已导入的本地字幕'}
+    const data = {id:attach ? 'attachment:' + target.id : 'local-' + uid(), cues:merged, label:'已导入的本地字幕'}
+    if(attach) data.targetId=target.id
     if (!attach) Object.assign(data,{blob:media,cat,kind:'local',title:fields.get('title').trim() || media.name,source:'本地导入'})
     await materialTransaction('readwrite', store => store.put(data))
     ingestMaterial(data)
@@ -661,7 +702,9 @@ const actions = {
   'starter-travel':()=>{s.library={cat:'travel',kind:'lesson',level:'4',show:36};search=$('search-box').value='';persist();go('library')},
   'starter-lesson':()=>{const lesson=lessons.find(item=>item.id==='food-4');if(lesson){queue=[];go('episode',lesson.id)}},
   'exam-board':el=>{s.examFilters=examDefaults(el.dataset.key);persist();render()},
-  'exam-import':examImportDialog,
+  'exam-import':examImportDialog, 'exam-batch':examBatchDialog,
+  'shadow-open':openShadow, 'shadow-listen':listenShadow, 'shadow-speak':speakShadow,
+  'shadow-step':el=>stepShadow(Number(el.dataset.step)),
   'exam-favorite':el=>{const id=el.dataset.key;s.favorites[id]=!s.favorites[id];persist();render()},
   checkins:()=>{flushProgress();const now=new Date();calendarAt=new Date(now.getFullYear(),now.getMonth(),1);calendarSelected=localDay(now);showCheckins()},
   'calendar-month':el=>{calendarAt=new Date(calendarAt.getFullYear(),calendarAt.getMonth()+Number(el.dataset.step),1);calendarSelected=calendarAt.getMonth()===new Date().getMonth() && calendarAt.getFullYear()===new Date().getFullYear() ? localDay() : localDay(calendarAt);showCheckins();modal.querySelector('[data-action="calendar-month"][data-step="'+el.dataset.step+'"]:not(:disabled)')?.focus()},
@@ -689,6 +732,7 @@ document.addEventListener('submit', event => {
     case 'search': search=$('search-box').value;s.library={cat:'all',kind:'all',level:'all',show:36};go('library');break
     case 'material-form': importMaterial(form,false);break
     case 'exam-import-form': importExam(form,f);break
+    case 'exam-batch-form': importExamBatch(form,f);break
     case 'transcript-export-form': exportTranscript(form,f,event.submitter?.value);break
     case 'profile-form': saveProfile(f.get('name'));break
     case 'roadmap-form': saveRoadmap(f);break
@@ -761,18 +805,27 @@ document.addEventListener('keydown',event=>{
 async function init() {
   $('search-icon').innerHTML=icon('search')
   if(native){$('apk-link').hidden=true;document.querySelector('.side-foot a:last-child').href='https://lures2019.github.io/toolbox/'}
-  const [config,local,recorded,papers,imports]=await Promise.allSettled([
-    json('data/listening-topics.json'),json('data/lessons.json'),json('data/listening-clips.json'),json('data/exam-papers.json'),
-    materialTransaction('readonly',store=>store.getAll())
+  const recorded=json('data/listening-clips.json')
+  const imports=materialTransaction('readonly',store=>store.getAll())
+  const extra=Promise.allSettled([recorded,imports])
+  const [config,local,papers]=await Promise.allSettled([
+    json('data/listening-topics.json'),json('data/lessons.json'),json('data/exam-papers.json')
   ])
   if(config.status==='fulfilled') sources=config.value
   if(local.status==='fulfilled') lessons=local.value
-  if(recorded.status==='fulfilled') clips=recorded.value
   if(papers.status==='fulfilled') examPapers=papers.value
-  if(imports.status==='fulfilled') imports.value.forEach(ingestMaterial)
   allItems().forEach(item=>index.set(item.id,item))
-  if(!allItems().length){page.innerHTML='<p class="notice">听力库暂时未加载，请刷新后重试。</p>';return}
-  ready=true;render();maybeRemind()
+  if(index.size){ready=true;render();maybeRemind()}
+  const [shorts,imported]=await extra
+  if(shorts.status==='fulfilled') clips=shorts.value
+  if(imported.status==='fulfilled') imported.value.forEach(ingestMaterial)
+  clips.forEach(item=>index.set(item.id,item))
+  catalogPending=false
+  if(!index.size){page.innerHTML='<p class="notice">听力库暂时未加载，请刷新后重试。</p>';return}
+  const firstRender=!ready
+  ready=true
+  render()
+  if(firstRender)maybeRemind()
 }
 
 function profilesDialog() {
@@ -1005,11 +1058,7 @@ async function importExam(form,data) {
   button.disabled=true
   try {
     if (audioFile.size>150*1024*1024) throw Error('单个音频需小于 150 MB。')
-    if (transcript?.size>5*1024*1024 || chinese?.size>5*1024*1024) throw Error('每个字幕文件需小于 5 MB。')
-    const english=transcript?.size ? parseTimed(await transcript.text(),chinese?.size?'en':'auto') : []
-    const translation=chinese?.size ? parseTimed(await chinese.text(),'zh') : []
-    const attachment=pairTimed(english,translation)
-    if ((transcript?.size || chinese?.size) && !attachment.length) throw Error('无法读取字幕时间轴。')
+    const attachment=await readExamSubtitles(transcript,chinese)
     const paper={id:'exam-local-'+uid(),board,group,kind:'exam',cat:'news',examOrigin:'local',source:'本机资料',
       title,year,month:String(data.get('month') || ''),number:String(data.get('number') || '').trim().slice(0,24),
       cues:attachment,blob:audioFile}
@@ -1022,6 +1071,126 @@ async function importExam(form,data) {
   } catch(error){toast(error.message || '考试资料导入失败。')}
   finally{button.disabled=false}
 }
+
+function examBatchDialog() {
+  message('批量导入考试听力',form(
+    select('exam-batch-board','考试',Object.entries(boards).map(([k,v])=>[k,v[0]]),examSettings().board)+
+    '<label class="field">音频与字幕<input type="file" name="batch" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac,.webm,.mp4,.srt,.vtt" multiple required></label>'+
+    '<p class="muted">可一次选择多份文件。以 2024年6月第1套.mp3 为例，对应字幕可命名为 2024年6月第1套.srt，或使用同名的 .en.srt 和 .zh.srt。文件保存在本机。</p>'+
+    '<p id="batch-progress" role="status" aria-live="polite"></p>','开始导入','exam-batch-form'))
+}
+async function importExamBatch(form, data) {
+  const pending=matchExamFiles(data.getAll('batch')), board=$('exam-batch-board').value
+  const feedback=$('batch-progress'), button=form.querySelector('button[type=submit]')
+  if(!pending.length){feedback.textContent='请选择至少一个音频文件。';return}
+  button.disabled=true
+  let added=0, skipped=0, incomplete=0
+  const failures=[]
+  for(const [i,entry] of pending.entries()){
+    if(!form.isConnected || !modal.open)break
+    feedback.textContent='导入 '+(i+1)+' / '+pending.length+' · '+entry.title
+    try {
+      const {file,title,english,chinese,automatic}=entry
+      if(!file.size || file.size>150*1024*1024)throw Error('音频需小于 150 MB')
+      const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer())
+      const hash=Array.from(new Uint8Array(bytes),value=>value.toString(16).padStart(2,'0')).join('')
+      const id='exam-local-batch-'+board+'-'+hash
+      const attachment=await readExamSubtitles(english,chinese)
+      const old=examImports.get(id)
+      const existing=old && (attachments.get(id)?.cues || old.cues)
+      const paired=rows=>rows.filter(cue=>cue.en&&cue.zh).length
+      const keepReviewed=old && !attachments.has(id) && old.subtitleQuality!=='draft' && automatic && paired(existing)>0
+      const moreTrusted=old?.subtitleQuality==='draft' && !automatic && paired(attachment)>0
+      const unchanged=keepReviewed || !moreTrusted && existing && (paired(existing)>paired(attachment) ||
+        paired(existing)===paired(attachment) && existing.length>=attachment.length)
+      if(unchanged){skipped++;continue}
+      const entryMetadata=examMetadata(title,board)
+      const paper={...entryMetadata,id,board,kind:'exam',cat:'news',examOrigin:'local',
+        title,cues:attachment,blob:file,subtitleQuality:automatic?'draft':undefined}
+      await materialTransaction('readwrite',store=>store.put(paper))
+      if(old && current?.id!==id)URL.revokeObjectURL(old.audio)
+      ingestMaterial(paper)
+      if(!attachment.some(cue=>cue.en&&cue.zh))incomplete++
+      added++
+    } catch(error){failures.push(entry.title+'（'+(error.message || '导入失败')+'）')}
+  }
+  if(added){s.examFilters=examDefaults(board);persist();if(route()[0]==='exam')render()}
+  if(!form.isConnected || !modal.open)return
+  button.disabled=false
+  feedback.textContent='保存 '+added+' 段，跳过重复 '+skipped+' 段，需要补字幕 '+incomplete+' 段。'+
+    (failures.length?' 失败 '+failures.length+' 段。'+failures.slice(0,3).join('、'):'')
+}
+function openShadow() {
+  if(!native || !current || !cues.some(cue=>cue.en))return
+  const lines=cues.filter(cue=>cue.en)
+  const position=Math.max(0,lines.indexOf(cues[active]))
+  stopShadowPreview()
+  audio.pause()
+  shadow={item:current,lines,position,feedback:null}
+  showShadow()
+}
+function stepShadow(step) {
+  if(!shadow || voiceBusy)return
+  const next=shadow.position+step
+  if(next<0 || next>=shadow.lines.length)return
+  stopShadowPreview()
+  shadow.position=next
+  shadow.feedback=null
+  showShadow()
+}
+function shadowKey() {
+  return shadow.item.id+'::'+shadow.position
+}
+function showShadow() {
+  const cue=shadow.lines[shadow.position], feedback=shadow.feedback
+  const saved=s.shadowing?.[shadowKey()]
+  const reported=feedback?.words.filter(word=>word.status!=='match')
+  message('逐句跟读','<div class="stack shadow-panel"><p class="muted">第 '+(shadow.position+1)+' / '+shadow.lines.length+
+    ' 句'+(saved?' · 最高 '+saved.best+' 分 · 已练 '+saved.count+' 次':'')+'</p>'+
+    '<p lang="en" class="shadow-sentence">'+e(cue.en)+'</p>'+(cue.zh?'<p>'+e(cue.zh)+'</p>':'')+
+    '<div class="actions">'+btn('听原声','shadow-listen','outline')+
+    btn(voiceBusy?'正在识别…':'开始跟读','shadow-speak','primary',voiceBusy?'disabled':'')+'</div>'+
+    (feedback?'<div class="shadow-result" role="status"><strong>'+feedback.score+' 分 · 读词匹配</strong>'+
+      '<p>识别到 '+e(feedback.heard)+'</p>'+
+      (reported.length?'<p>建议再听 '+e(reported.map(word=>word.word).join(' · '))+'</p>':'<p>原句里的词都匹配上了。</p>')+
+      (feedback.extra.length?'<p>额外识别到 '+e(feedback.extra.join(' · '))+'</p>':'')+'</div>':
+      '<p class="muted">跟着原声读一遍。分数按系统识别到的词和顺序计算。</p>')+
+    '<div class="actions">'+btn('上一句','shadow-step','outline','data-step="-1"'+(shadow.position?'':' disabled'))+
+    btn('下一句','shadow-step','outline','data-step="1"'+(shadow.position+1===shadow.lines.length?' disabled':''))+'</div></div>')
+}
+function stopShadowPreview() {
+  if(!shadowPreview)return
+  shadowPreview=null
+  audio.pause()
+}
+function listenShadow() {
+  if(!shadow || shadow.item!==current || voiceBusy)return
+  const cue=shadow.lines[shadow.position]
+  shadowPreview=cue
+  playAudio(cue.start)
+}
+function speakShadow() {
+  if(!shadow || shadow.item!==current || voiceBusy)return
+  stopShadowPreview()
+  audio.pause()
+  voiceBusy=true
+  showShadow()
+  native.recognize()
+}
+window.echoVoiceResult = values => {
+  voiceBusy=false
+  if(!shadow || !modal.open || shadow.item!==current)return
+  const cue=shadow.lines[shadow.position]
+  const heard=(Array.isArray(values)?values:[values]).filter(value=>typeof value==='string' && value.trim()).slice(0,3)
+  if(!heard.length){showShadow();toast('没有识别到英语，可以再读一次。');return}
+  shadow.feedback={...wordFeedback(cue.en.slice(0,1400),heard[0].slice(0,1400)),heard:heard[0].slice(0,1400)}
+  if(!s.shadowing)s.shadowing={}
+  const id=shadowKey(), previous=s.shadowing[id] || {best:0,count:0}
+  s.shadowing[id]={best:Math.max(previous.best,shadow.feedback.score),count:previous.count+1}
+  persist()
+  showShadow()
+}
+modal.addEventListener('close',()=>{stopShadowPreview();shadow=null})
 
 let exportSnapshot
 function transcriptDialog() {

@@ -1,14 +1,16 @@
-import {escape as e, clock} from './core.js?v=1.4.0'
+import {escape as e, clock} from './core.js?v=1.5.0'
 
 export const boards = {
   cet4: ['四级', '短篇新闻、长对话、听力篇章'],
   cet6: ['六级', '长对话、听力篇章、讲座'],
-  ielts: ['雅思', '日常对话、场景介绍、学术对话和讲座']
+  ielts: ['雅思', '日常对话、场景介绍、学术对话和讲座'],
+  toefl: ['托福', '对话、通知和学术讲座']
 }
 export const sections = {
   cet4: {news:'短篇新闻', conversation:'长对话', passage:'听力篇章'},
   cet6: {conversation:'长对话', passage:'听力篇章', report:'讲座与报道'},
-  ielts: {part1:'日常对话', part2:'场景介绍', part3:'学术对话', part4:'学术讲座'}
+  ielts: {part1:'日常对话', part2:'场景介绍', part3:'学术对话', part4:'学术讲座'},
+  toefl: {response:'简短应答', conversation:'场景对话', announcement:'校园通知', lecture:'学术讲座'}
 }
 const option=(key,title,at)=>'<option value="'+e(key)+'"'+(key===at?' selected':'')+'>'+e(title)+'</option>'
 
@@ -16,11 +18,11 @@ export function libraryView({items,settings,favorites}) {
   const board = settings.board
   const bank = items.filter(item=>item.board===board)
   const years = [...new Set(bank.filter(item=>item.examOrigin==='local').map(item=>item.year))].filter(Boolean).sort().reverse()
-  const active = bank.filter(item=>(settings.group==='all' || item.group===settings.group) &&
+  const active = bank.sort((a,b)=>String(b.year||'').localeCompare(String(a.year||'')) || Number(b.month||0)-Number(a.month||0)).filter(item=>(settings.group==='all' || item.group===settings.group) &&
     (settings.year==='all' || item.examOrigin==='local' && item.year===settings.year) &&
     (settings.kind!=='fav' || favorites[item.id]))
   const html = '<div class="headrow"><div><h1 class="page-title">考试听力</h1><p class="page-sub">'+e(boards[board][1])+'</p></div>'+
-    '<button class="btn outline" data-action="exam-import">导入我的真题音频</button></div>'+
+    '<div class="actions"><button class="btn outline" data-action="exam-import">导入单份音频</button><button class="btn primary" data-action="exam-batch">批量导入音频和字幕</button></div></div>'+
     '<div class="actions exam-tabs" aria-label="考试类型">'+Object.entries(boards).map(([k,value])=>
     '<button class="btn '+(k===board?'primary':'outline')+'" data-action="exam-board" data-key="'+k+'" aria-pressed="'+(k===board)+'">'+e(value[0])+'</button>'
     ).join('')+'</div><div class="filters exam-filters">'+
