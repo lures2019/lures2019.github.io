@@ -1,6 +1,6 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261201-r4";
-const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./store.js","./app.css","./manifest.webmanifest","./icon192.png","./icon512.png"];
+const CACHE = PREFIX+"20261201-r5";
+const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./store.js","./worklists.js","./app.css","./mine-night.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 const runtime = ["./vendor/ort.wasm.min.mjs","./vendor/ort-wasm-simd-threaded.mjs","./vendor/ort-wasm-simd-threaded.wasm"];
 function typed(response,url){
  const type=url.endsWith(".mjs")?"text/javascript":url.endsWith(".wasm")?"application/wasm":null;

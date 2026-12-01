@@ -150,11 +150,38 @@ function cleanPathReview(value) {
   return {branch:value.branch, nodes:[...nodes], kind:value.kind, source, disposition:value.disposition,
     evidence:cleanText(value.evidence, "核查证据或待取证说明", 800), advice:cleanText(value.advice, "管理建议", 800)};
 }
+// Keep published template revisions available so an older handover can be replayed.
+export const CHECKLISTS = {
+  "RADIO/1": {name:"头侧设备与调度通信", items:["设备可辨为对讲机","现场记录支持当时承担调度通联任务","车辆状态及本矿相应通信要求已核实"]},
+  "PHONE/1": {name:"低位设备与手机操作", items:["可见手持或操作低位设备","停车或行驶状态有独立材料","使用目的有司机说明或相应作业记录"]},
+  "EAR/1": {name:"耳机与听力防护", items:["可见物确实佩戴于耳部","可区分耳机与劳保听力防护用品","本岗位的听力防护和通信要求已核实"]},
+  "SMOKE/1": {name:"烟支与相似细物", items:["手部或口部可辨认出烟支","已核查笔、反光和背景细线等相似物","有补充视角或人员说明佐证当时情境"]},
+  "YAWN/1": {name:"哈欠与班次情境", items:["前后画面支持哈欠动作","已核查说话等张口动作","已获得班次休息记录或司机补充说明"]}
+};
+export const CHECK_RESPONSES = {unknown:"待补证", supported:"材料支持", contrary:"材料相反"};
+function checkTemplate(input) {
+  if (!input || typeof input.key !== "string" || !Object.hasOwn(CHECKLISTS,input.key) ||
+      !Array.isArray(input.answers) || input.answers.length !== CHECKLISTS[input.key].items.length ||
+      input.answers.some(x => typeof x !== "string" || !Object.hasOwn(CHECK_RESPONSES,x))) {
+    throw new Error("模板版本或现场核查选项无效。");
+  }
+  return {key:input.key, answers:[...input.answers], evidence:cleanText(input.evidence,"现场材料或待取证说明",320)};
+}
+export function checklistNote(input) {
+  const v=checkTemplate(input), t=CHECKLISTS[v.key];
+  const lines=t.items.map((item,i)=>item+"（"+CHECK_RESPONSES[v.answers[i]]+"）");
+  return [t.name+" ["+v.key+"]", ...lines, "材料或待补证据："+v.evidence].join(" ｜ ");
+}
 function applyAction(record, action, details, at) {
   const actor = cleanText(details.actor, "操作人代号", 64);
   const note = cleanText(details.note, "复核理由或说明");
   if (!allowedActions(record).includes(action)) throw new Error("此操作不适用于当前状态。");
   const extra = {from: record.status, to: RESULT[action] || record.status, at};
+  if (details.checklist !== undefined) {
+    if (action !== "comment" || details.pathReview !== undefined) throw new Error("现场模板须单独登记为核查说明。");
+    extra.checklist=checkTemplate(details.checklist);
+    if (note !== checklistNote(extra.checklist)) throw new Error("显示记录与模板快照不一致。");
+  }
   if (details.pathReview !== undefined) {
     if (action !== "comment") throw new Error("请通过补充说明保存人工路径核查。");
     extra.pathReview = cleanPathReview(details.pathReview);
