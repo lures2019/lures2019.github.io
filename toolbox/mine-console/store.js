@@ -1,4 +1,6 @@
 // Local records describe image-level cues. The audit trail is kept on this device.
+import {fieldRoutes} from "./field-routes-data.js";
+const fieldRoutePaths=new Map(fieldRoutes.map(([id,nodes])=>[id,nodes.join("/")]));
 const DB_NAME = "drivecue-mine-console-v1";
 const TABLE = "cases";
 const MODES = new Set(["demo", "field"]);
@@ -134,7 +136,7 @@ export function allowedActions(record) {
 }
 function cleanPathReview(value) {
   if (!value || typeof value !== "object" || typeof value.branch !== "string" || !/^A[1-5]$/.test(value.branch) ||
-      !["demo","paper","manual"].includes(value.kind) ||
+      !["demo","paper","field","manual"].includes(value.kind) ||
       !["unknown","supported","contradicted","unrelated"].includes(value.disposition)) {
     throw new Error("人工核查的分支、来源类别或意见无效。");
   }
@@ -146,7 +148,8 @@ function cleanPathReview(value) {
   if (!Array.isArray(nodes) || nodes.length > 5 || new Set(nodes).size !== nodes.length ||
       nodes.some(node => typeof node !== "string" || !/^(?:O[1-5]|S[1-4]|P[1-7]|A[1-5])$/.test(node)) ||
       (nodes.length > 0 && (nodes.at(-1) !== value.branch || nodes.slice(0,-1).some(n => n.startsWith("A")))) ||
-      (value.kind === "paper" && nodes.length === 1)) throw new Error("因素节点无效或末节点与行为分支不一致。");
+      (value.kind === "paper" && nodes.length === 1) ||
+      (value.kind === "field" && fieldRoutePaths.get(source)!==nodes.join("/"))) throw new Error("路径编号、因素节点或末端行为与登记的分支不一致。");
   return {branch:value.branch, nodes:[...nodes], kind:value.kind, source, disposition:value.disposition,
     evidence:cleanText(value.evidence, "核查证据或待取证说明", 800), advice:cleanText(value.advice, "管理建议", 800)};
 }

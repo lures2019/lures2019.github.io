@@ -1,8 +1,11 @@
 import * as db from "./store.js";
+import {fieldRoutes} from "./field-routes-data.js";
+import {renderDashboard} from "./dashboard.js";
+import {renderAnalytics} from "./analytics.js";
 import {worklist,periodReport,scopes} from "./worklists.js";
-import {branches,names,parseProfile,publicProfile} from "./paths.js";
+import {branches,names,paperProfile as profile} from "./paths.js";
 const $=id=>document.getElementById(id);
-let mode="demo", tab="overview", rows=[], active=null, branch="A4", profile=publicProfile, model=null, photo=null, previewPayload=null;
+let mode="demo", tab="overview", rows=[], active=null, branch="ALL", model=null, photo=null, previewPayload=null;
 let inputsLocked=false, noticeTimer;
 try{mode=sessionStorage.getItem("mine-console-mode")==="field"?"field":"demo"}catch{}
 $("mode").value=mode;
@@ -19,12 +22,14 @@ when("exportEquipment","click",()=>download("矿安循迹-本机配置.json",equ
 when("offline","click",async()=>{const target=$("offlineState");if(!("serviceWorker" in navigator)){target.textContent="当前环境不支持离线缓存，请使用本机解压版。";return}
  $("offline").disabled=true;target.textContent="正在准备离线计算组件…";try{const reg=await navigator.serviceWorker.getRegistration("./");if(!reg?.active)throw Error("请稍候刷新，再准备离线组件。");const channel=new MessageChannel();
  await new Promise((resolve,reject)=>{const t=setTimeout(()=>{channel.port1.close();reject(Error("网络超时，请联网重试。"))},90000);channel.port1.onmessage=e=>{clearTimeout(t);channel.port1.close();e.data==="ok"?resolve():reject(Error("缓存写入失败，请检查网络和可用空间。"))};reg.active.postMessage("prepare-runtime",[channel.port2])});
- target.textContent="离线组件已就绪。请将模型清单和ONNX另存于本机；可先断网试测一张。"}catch(e){target.textContent=e.message}finally{$("offline").disabled=false}});
+ target.textContent="计算组件已就绪。请联网完成一次默认模型加载，再断网试测一张。"}catch(e){target.textContent=e.message}finally{$("offline").disabled=false}});
 function recordTitle(r){return [...new Set(r.detections.map(d=>names[d.classId]))].join("、")||"当前阈值下无候选框"}
-function line(label,number,max){const item=el("div",null,"bar"),bar=document.createElement("progress");bar.max=Math.max(1,max);bar.value=number;bar.setAttribute("aria-label",label+" "+number);item.append(el("span",label),bar,el("strong",String(number)));return item}
 function download(name,payload){const a=el("a");const u=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 async function digest(blob){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("")}
-function displayTab(value){if(inputsLocked && value!=="capture"){info("正在处理图片，完成后即可切换。");return}tab=value;for(const s of ["overview","capture","cases","map","reports"])$(s).hidden=value!==s;
+function displayTab(value){if(inputsLocked && value!=="capture"){info("正在处理图片，完成后即可切换。");return}tab=value;for(const s of ["overview","capture","cases","map","analytics","reports"])$(s).hidden=value!==s;
+ if(value==="analytics")renderAnalytics(rows,mode,focusCase);
+ if(value==="capture" && mode==="field")ensureDefault();
+ if(value==="map")renderMap();
  document.querySelectorAll("[data-tab]").forEach(b=>{if(b.dataset.tab===value)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});window.scrollTo(0,0)}
 document.querySelectorAll("[data-tab],[data-go]").forEach(b=>b.addEventListener("click",()=>displayTab(b.dataset.tab||b.dataset.go)));
 let workScope="all", workPage=1;
@@ -45,23 +50,30 @@ async function refresh(){
  rows=records;if(!rows.some(r=>r.id===active))active=rows[0]?.id||null;
  const s=db.stats(rows);
  $("scopeTag").textContent=modeLabel()+"  /  本设备";
- $("scopeExplain").textContent=mode==="demo"?"用三个虚构情境练习从一条视觉线索到复核、整改和复验的全过程。":"本设备采集的图像线索、人工判断和整改进度。请在停车或交班后操作。";
- $("primary").textContent=mode==="demo"?(rows.length?"打开演练台账":"开始情境演练"):"检测一张图片";
+ $("scopeExplain").textContent=mode==="demo"?"选一张驾驶室图片，看看模型发现了什么。初次使用也可以先走一遍演示。":"在停车或交班后选图检测。已登记的图片和处理记录可在本设备继续查看。";
+ $("primary").textContent=mode==="demo"?(rows.length?"查看演示记录":"先看演示"):"查看复核记录";
  $("practice").hidden=mode!=="demo";$("detectPanel").hidden=mode!=="field";$("reportMode").textContent=modeLabel();$("reportStats").textContent=s.total+" 条记录，"+s.boxes+" 个候选框，"+s.rectificationClosed+" 条整改已复验通过。";updatePeriodPreview();
  $("kpis").replaceChildren(...[["已登记图片",s.total],["待复核",s.statusCounts.pending],["待补证",s.statusCounts.uncertain],["整改已闭环",s.rectificationClosed]].map(([k,v])=>{const d=el("div",null,"kpi");d.append(el("span",k),el("strong",String(v)));return d}));
- $("barsScale").textContent=" · 量程 0–"+Math.max(...s.classCounts)+" 框";$("flowScale").textContent=" · 量程 0–"+s.total+" 张";
- $("bars").replaceChildren(...names.map((n,i)=>line(n,s.classCounts[i],Math.max(...s.classCounts))));
- const progress=[["待复核 / 补证",s.statusCounts.pending+s.statusCounts.uncertain],["已确认待处理",s.statusCounts.confirmed],["整改 / 复验",s.statusCounts.assigned+s.statusCounts.submitted],["合规 / 误检",s.statusCounts.compliant+s.statusCounts.dismissed],["复验已闭环",s.rectificationClosed]];
- $("flow").replaceChildren(...progress.map(([k,v])=>line(k,v,s.total)));
- $("latest").replaceChildren(...(rows.length?rows.slice(0,3).map(entry):[el("p","当前台账还没有记录。")]));$("deadlineState").textContent="整改中 "+s.statusCounts.assigned+" 条　·　待复验 "+s.statusCounts.submitted+" 条　·　已过期限 "+s.overdue+" 条";renderCases();renderMap();showEquipment();
+ renderDashboard(s,names);
+ if(tab==="analytics")renderAnalytics(rows,mode,focusCase);
+ $("latest").replaceChildren(...(rows.length?rows.slice(0,3).map(entry):[el("p","当前台账还没有记录。")]));$("deadlineState").textContent="整改中 "+s.statusCounts.assigned+" 条　·　待复验 "+s.statusCounts.submitted+" 条　·　已过期限 "+s.overdue+" 条";renderCases();showEquipment();
 }
 async function practice(){
  if(mode!=="demo")throw Error("请先切换到演练台账。");
  for(const [i,c] of [2,4,3].entries()){const desc=["对讲用途待查","张口情境待查","耳侧物体待查"][i];await db.createCase({mode:"demo",imageHash:await digest(new Blob(["mine-demo-v1-"+i])),model:"虚构情境 · "+desc,width:704,height:576,detections:[{classId:c,score:[.82,.74,.63][i],box:[231,142,307,251]}]})}
  await refresh();displayTab("cases");info("三条演练记录已就绪，重复载入会复用原记录。")
 }
-when("primary","click",async()=>{if(mode==="field")displayTab("capture");else if(rows.length)displayTab("cases");else await practice()});when("demoAdd","click",practice);
-when("mode","change",async()=>{if(inputsLocked){$("mode").value=mode;return} mode=$("mode").value;try{sessionStorage.setItem("mine-console-mode",mode)}catch{} active=null;clearSync();releasePhoto();await refresh()});
+when("primary","click",async()=>{if(mode==="field"||rows.length)displayTab("cases");else await practice()});when("demoAdd","click",practice);
+async function switchWorkspace(value){
+ if(inputsLocked){$("mode").value=mode;return}
+ mode=value;$("mode").value=mode;
+ try{sessionStorage.setItem("mine-console-mode",mode)}catch{}
+ active=null;clearSync();clearBackup();resetWorkFilters();releasePhoto();await refresh();
+ if(tab==="capture"&&mode==="field")ensureDefault();
+}
+async function startDetection(){if(mode!=="field")await switchWorkspace("field");displayTab("capture")}
+when("startDetection","click",startDetection);when("demoDetect","click",startDetection);
+when("mode","change",()=>switchWorkspace($("mode").value));
 for(const [key,v] of Object.entries(db.STATUS_LABELS))$("statusFilter").append(new Option(v,key));
 function newWorkSearch(){workPage=1;renderCases()}
 $("mode").addEventListener("change",resetWorkFilters);
@@ -99,17 +111,47 @@ function renderCases(){
  form.onsubmit=async event=>{event.preventDefault();save.disabled=true;try{const details={actor:actor.value,note:note.value,owner:owner.value,due:due.value,evidence:ev.value,findingIndices:[...boxes.querySelectorAll("input:checked")].map(c=>Number(c.value))};
  await db.transition(r.id,r.revision,action.value,details);clearSync();await refresh();info("已保存，可在处理经过中复查。")}catch(e){message.textContent=e.message}finally{save.disabled=false}};
 }
+import {renderRiskTree,renderCatalog,renderRiskSearch,factorIndex} from "./risk-tree.js";
+import {renderFieldRoutes} from "./field-routes.js";
+import {riskCatalog} from "./risk-catalog.js";
 function renderMap(){
- $("profileState").textContent=profile.schema==="demo"?"当前为公开教学版。导入个人论文路径文件后可浏览原稿的全部6条候选路径。":"已导入最终返修稿 · 21项因素 · 6条候选路径（强度为专家结构指标）";
- $("branches").replaceChildren(...Object.entries(branches).map(([k,v])=>{const b=btn("",()=>{branch=k;renderMap()});b.setAttribute("aria-pressed",String(k===branch));b.append(el("b",k+" "+v.name),el("small",v.coverage));return b}));
- const v=branches[branch],view=$("branchView");view.replaceChildren(el("h2",branch+" · "+v.name),el("span",v.coverage,"coverage"),el("p",v.need));
- const selected=profile.chains.filter(c=>c.path.at(-1)===branch);
- for(const c of selected){const path=el("div",null,"path");path.append(el("strong",c.theme));const n=el("div",null,"nodes");c.path.forEach((key,i)=>{if(i)n.append(el("span","→"));n.append(el("span",(profile.schema==="demo"?"":({O:"组织",S:"监督",P:"前提",A:"行为"}[key[0]]+" · "+key+" "))+profile.nodes[key],"node"))});path.append(n);if(c.strength)path.append(el("small","瓶颈强度 "+c.strength.toFixed(4)+" · 专家评价中相邻边的最低综合影响值"));view.append(path)}
- if(!selected.length)view.append(el("p",profile.schema==="demo"?"教学库暂未列此分支的路径，可导入论文图谱。":"返修稿表6没有以此分支为终点的代表链。该分支仍可人工核查。"));
- view.append(el("h3","现场核实与建议"));const actions=el("ol");v.checks.forEach(x=>actions.append(el("li",x)));view.append(actions,el("p","路径提示核查方向。单张图像不能确定事故原因、组织责任或真实事故概率。","rule"));
+ const view=$("branchView"),all=$("allRiskRoots");
+ $("profileState").textContent=Object.keys(profile.nodes).length+"项因素 · "+profile.chains.length+"条论文代表链 · "+fieldRoutes.length+"条现场排查路径";
+ $("jumpFieldRoutes").onclick=()=>{const panel=view.querySelector(".fr-panel");panel.scrollIntoView({block:"start"});panel.querySelector("input").focus({preventScroll:true})};
+ all.setAttribute("aria-pressed",String(branch==="ALL"));all.onclick=()=>{branch="ALL";renderMap();all.focus()};
+ $("branches").replaceChildren(...Object.entries(branches).map(([key,description])=>{
+   const b=btn("",()=>{branch=key;renderMap();$("branches").querySelector('[aria-pressed="true"]').focus()});
+   b.setAttribute("aria-pressed",String(key===branch));b.append(el("b",key+" "+description.name),el("small",description.coverage));return b;
+ }));
+ const reveal=node=>{if(!node)return;for(let d=node;d;d=d.parentElement)if(d.tagName==="DETAILS")d.open=true;
+   const summary=node.querySelector(":scope > summary");summary?.focus({preventScroll:true});summary?.scrollIntoView({block:"center"})};
+ const follow=(next,factor,number)=>{branch=next;renderMap();const path=view.querySelector('.rt-path[data-chain="'+number+'"]');
+   reveal(path?.closest('details[data-factor="'+CSS.escape(factor)+'"]'))};
+ renderRiskSearch(riskCatalog,branches,(next,id)=>{branch=next;renderMap();reveal(view.querySelector('details[data-scenario="'+CSS.escape(id)+'"]'))});
+ view.replaceChildren();
+ if(branch==="ALL"){
+   view.append(el("h2","五类行为与论文代表链"),el("p","展开行为根节点，查看该行为的上游核查树。不同路径共用的因素可跳转对照。"));
+   for(const [code,v] of Object.entries(branches)){
+      const d=el("details",null,"rt-root-group"),summary=el("summary");
+      const number=profile.chains.filter(c=>c.path.at(-1)===code).length;
+      summary.append(el("strong",code+" · "+v.name),el("span",number+" 条代表链 · "+v.coverage));
+      d.append(summary,renderRiskTree(profile,code,follow),btn("查看"+v.name+"的现场情境",()=>{
+         branch=code;renderMap();view.querySelector(".rt-catalog").scrollIntoView({block:"start"});view.querySelector(".rt-stage > summary")?.focus({preventScroll:true});
+      }));view.append(d);
+   }
+   view.append(factorIndex(profile,follow));
+ }else{
+   const v=branches[branch];view.append(el("h2",branch+" · "+v.name),el("span",v.coverage,"coverage"),el("p",v.need),renderRiskTree(profile,branch,follow),renderCatalog(riskCatalog.filter(item=>item.branch===branch)));
+   view.append(el("h3","现场核实与建议"));const actions=el("ol");v.checks.forEach(x=>actions.append(el("li",x)));view.append(actions);
+ }
+ view.append(renderFieldRoutes(profile,branch,riskCatalog),el("p","路径提示核查方向。单张图像不能确定事故原因、组织责任或真实事故概率。","rule"));
 }
 const opinions={unknown:"待补证",supported:"材料支持该核查方向",contradicted:"材料与该假设不符",unrelated:"与本案无关"};
-function pathText(p){return [p.branch+" "+branches[p.branch].name,p.nodes.join(" → ")||"人工核查",opinions[p.disposition],"材料："+p.evidence,"建议："+p.advice,"来源："+p.source].join(" ｜ ")}
+function pathText(p){
+ const route=p.nodes.map(key=>profile.nodes[key]||key).join(" → ");
+ const source={paper:"论文代表路径",field:"现场排查路径 "+p.source,demo:"早期教学示例",manual:"现场自定"}[p.kind];
+ return [source,route||branches[p.branch].name,opinions[p.disposition],"材料："+p.evidence,"建议："+p.advice].join(" ｜ ");
+}
 function checklistForm(r){
  const section=el("details"),form=el("form");
  section.append(el("summary","按现场模板核查"),form);
@@ -140,27 +182,83 @@ function checklistForm(r){
 }
 function pathForm(r){
  const section=el("details");section.append(el("summary","登记本案核查路径与管理建议"));const form=el("form");section.append(form);
- form.append(el("p","可据记录选取论文路径，也可登记人工核查方向。未核实的上游因素保留为假设。"));
+ form.append(el("p","选与现场相符的分支与路线，再登记核查意见。证据不足时可保留待补证。"));
  const input=(label,tag,id)=>{const l=el("label",label),x=el(tag);x.id=id;l.append(x);form.append(l);return x};
  const b=input("行为分支","select","pathBranch");for(const [k,v] of Object.entries(branches))b.append(new Option(k+" "+v.name,k));
- b.value=r.detections[0]?.classId===4?"A5":"A4";const chain=input("来源和候选链","select","pathChain");
- const fill=()=>{chain.replaceChildren(new Option("现场人工核查","manual"));profile.chains.forEach((c,i)=>{if(c.path.at(-1)===b.value)chain.append(new Option((profile.schema==="demo"?"教学示例 · ":"原稿表6 · ")+c.theme+" · "+c.path.join(" → "),String(i)))});if(chain.options.length>1)chain.selectedIndex=1};b.onchange=fill;fill();
+ b.value=r.detections[0]?.classId===4?"A5":"A4";
+ const scenario=input("现场情境","select","pathScenario"),chain=input("选择核查路线","select","pathChain");
+ const populate=()=>{
+   chain.replaceChildren(new Option("自行填写核查方向","manual"));
+   if(!scenario.value){profile.chains.forEach((c,i)=>{if(c.path.at(-1)===b.value)chain.append(new Option(c.theme,String(i)))});}
+   else for(const [id,nodes,operation] of fieldRoutes){
+     if(operation===scenario.value)chain.append(new Option(nodes.map(k=>profile.nodes[k]).join(" → "),id));
+   }
+ };
+ const fill=()=>{
+   scenario.replaceChildren(new Option("论文代表路径或自定",""));
+   for(const row of riskCatalog.filter(s=>s.branch===b.value&&fieldRoutes.some(route=>route[2]===s.id)))scenario.append(new Option(row.title,row.id));
+   populate();
+ };
+ b.onchange=fill;scenario.onchange=populate;fill();
  const op=input("核查意见","select","pathOpinion");for(const [key,val] of Object.entries(opinions))op.append(new Option(val,key));
  const actor=input("核查人代号","input","pathActor"),evidence=input("现场材料或待补证据","textarea","pathEvidence"),advice=input("管理建议 / 后续行动","textarea","pathAdvice");const save=el("button","关联到本案并保存");save.type="submit";const msg=el("p");msg.setAttribute("role","status");form.append(save,msg);
- form.onsubmit=async ev=>{ev.preventDefault();save.disabled=true;try{const c=chain.value==="manual"?null:profile.chains[Number(chain.value)],kind=c?(profile.schema==="demo"?"demo":"paper"):"manual";
- const review={branch:b.value,nodes:kind==="paper"?c.path:(kind==="demo"?[b.value]:[]),kind,source:kind==="paper"?profile.documentSha256:(kind==="demo"?"public-demo":"manual"),disposition:op.value,evidence:evidence.value,advice:advice.value};
+ form.onsubmit=async ev=>{ev.preventDefault();save.disabled=true;try{
+ const field=fieldRoutes.find(([id])=>id===chain.value),c=/^\d+$/.test(chain.value)?profile.chains[Number(chain.value)]:null;
+ const review={branch:b.value,nodes:field?.[1]||c?.path||[],kind:field?"field":c?"paper":"manual",source:field?.[0]|| (c?profile.documentSha256:"manual"),disposition:op.value,evidence:evidence.value,advice:advice.value};
  await db.transition(r.id,r.revision,"comment",{actor:actor.value,note:"登记路径核查："+branches[b.value].name,pathReview:review});await refresh();info("核查方向、出处、现场意见和建议已写入本案。")
  }catch(e){msg.textContent=e.message}finally{save.disabled=false}};return section;
 }
-when("profile","change",async()=>{const f=$("profile").files[0];if(!f)return;if(f.size>30000)throw Error("文件过大");if(await digest(f)!=="8d8a1d99f3435d0aab9ed82ab7e3c9e4cc8d04170b6dd72fc4da27d0a4bce736")throw Error("文件与本版登记的返修稿图谱不一致。");profile=parseProfile(JSON.parse(await f.text()));renderMap();renderCases();showEquipment();info("已在当前会话载入论文路径图谱。")});
 function releasePhoto(){photo?.bm?.close();photo=null;$("preview").hidden=true;$("photo").value=$("snap").value="";$("imgState").textContent="";$("found").replaceChildren()}
 async function bitmap(f){if(f.size>16*1024*1024)throw Error("请选16 MB以内的图片。");if(!["image/jpeg","image/png","image/webp"].includes(f.type))throw Error("支持 JPEG、PNG、WebP，请先转换格式。");const bm=await createImageBitmap(f);if(bm.width*bm.height>24000000){bm.close();throw Error("图片超过2400万像素，请缩小。")}return bm}
 async function choosePhoto(id){const f=$(id).files[0];if(!f)return;releasePhoto();const bm=await bitmap(f);photo={bm,file:f};draw($("preview"),bm,[]);$("imgState").textContent="图片就绪 · "+bm.width+"×"+bm.height}
 function draw(c,bm,boxes){const k=Math.min(1,960/bm.width);c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);const g=c.getContext("2d");g.drawImage(bm,0,0,c.width,c.height);g.font="bold 15px sans-serif";g.lineWidth=2;
  for(const b of boxes){const [x,y,x2,y2]=b.box.map(x=>x*k),t=names[b.classId]+" "+b.score.toFixed(2);g.strokeStyle="#ffad36";g.strokeRect(x,y,x2-x,y2-y);const baseline=Math.max(17,y);g.fillStyle="#173832";g.fillRect(x,baseline-17,g.measureText(t).width+8,18);g.fillStyle="white";g.fillText(t,x+3,baseline-3)}c.hidden=false}
 when("photo","change",()=>choosePhoto("photo"));when("snap","change",()=>choosePhoto("snap"));
-function lockInput(value){inputsLocked=value;for(const id of ["mode","loadModel","infer","photo","snap","modelInfo","weights"])$(id).disabled=value}
-when("loadModel","click",async()=>{lockInput(true);model=null;$("modelState").textContent="正在校验并初始化本机模型…";try{const infer=await import("./infer.js");model=await infer.loadDetector($("modelInfo").files[0],$("weights").files[0]);$("modelState").textContent=model.name+" · 工作阈值 "+model.threshold+" · 已就绪";showEquipment()}catch(e){$("modelState").textContent="加载失败："+e.message}finally{lockInput(false)}});
+let loadingModel=null,defaultAttempted=false;
+function updateDetectorControls(){
+ for(const id of ["mode","photo","snap"])$(id).disabled=inputsLocked;
+ for(const id of ["localModel","retryModel","modelInfo","weights"])$(id).disabled=inputsLocked||Boolean(loadingModel);
+ $("infer").disabled=inputsLocked||!model;
+}
+function lockInput(value){inputsLocked=value;updateDetectorControls()}
+function ensureDefault(){
+ if(!model&&!loadingModel&&!defaultAttempted)prepareModel();
+}
+function prepareModel(manual=false){
+ if(loadingModel)return loadingModel;
+ defaultAttempted=true;
+ const state=$("modelState"),meter=$("modelMeter");
+ $("retryModel").hidden=true;meter.hidden=manual;meter.value=0;
+ state.textContent=manual?"正在校验所选模型…":"正在查找本设备的模型缓存…";
+ loadingModel=Promise.resolve().then(async()=>{
+   let suffix="";
+   if(manual){
+     const files=[$("modelInfo").files[0],$("weights").files[0]];
+     if(files.some(file=>!file))throw Error("手动导入需选清单和ONNX；也可以点击“重新加载默认模型”。");
+     const {loadDetector}=await import("./infer.js");
+     model=await loadDetector(...files);
+   }else{
+     const {loadDefaultModel}=await import("./default-model.js");
+     let lastPercent=-1,lastStage="";
+     const result=await loadDefaultModel((bytes,total,stage)=>{
+       const percent=Math.floor(100*bytes/total);
+       if(percent!==lastPercent||stage!==lastStage){
+         meter.value=percent;state.textContent=stage+" · "+percent+"%";
+         lastPercent=percent;lastStage=stage;
+       }
+     });
+     model=result.model;
+     suffix=result.persisted?(result.downloaded?"模型已缓存":"已使用本机缓存"):"本次会话可用，浏览器未能保留完整缓存";
+   }
+   state.textContent="已就绪 · "+model.name+(suffix?" · "+suffix:"");
+   showEquipment();
+ }).catch(e=>{
+   state.textContent="加载失败："+(e.message==="Failed to fetch"?"网络暂时不可用，请联网重试。已校验的分片可复用。":e.message);
+   $("retryModel").hidden=false;
+ }).finally(()=>{loadingModel=null;meter.hidden=true;updateDetectorControls()});
+ updateDetectorControls();return loadingModel;
+}
+when("retryModel","click",()=>prepareModel());when("localModel","click",()=>prepareModel(true));
 when("infer","click",async()=>{if(mode!=="field"||!model||!photo)throw Error("请先加载模型并选择图片。");lockInput(true);$("imgState").textContent="推理中，请保持页面打开…";try{const {bm,file}=photo;const hash=await digest(file),infer=await import("./infer.js"),detections=await infer.detectImage(bm);
  const {record,duplicate}=await db.createCase({mode,imageHash:hash,model:model.name+" @"+model.sha256,detections,width:bm.width,height:bm.height});draw($("preview"),bm,detections);$("found").replaceChildren(...detections.map(b=>el("li",names[b.classId]+" · "+(100*b.score).toFixed(1)+"%")),$("reviewResult")||btn("打开对应复核记录",()=>focusCase(record)));
  $("imgState").textContent=duplicate?"已登记过同一图片，沿用原记录。":"检测结束，已登记 "+detections.length+" 个候选框。";active=record.id;clearSync();await refresh()}catch(e){$("imgState").textContent="检测失败："+e.message}finally{lockInput(false)}});
@@ -209,6 +307,12 @@ when("backup","change",async()=>{backupReport=null;$("restore").disabled=true;co
 when("restore","click",async()=>{if(!backupReport)return;$("restore").disabled=true;try{const result=await db.restoreReport(backupReport,mode);clearBackup();clearSync();await refresh();$("backupPreview").textContent="恢复完成：新增 "+result.added+" 条，相同跳过 "+result.unchanged+" 条。"}catch(e){$("backupPreview").textContent=e.message;$("restore").disabled=false}});
 when("showSync","click",()=>{clearSync();previewPayload=db.publicSummary(rows,mode);$("syncPreview").textContent=JSON.stringify(previewPayload,null,2);$("syncPreview").hidden=false;$("syncControls").hidden=!previewPayload.eligible;$("syncState").textContent=previewPayload.eligible?"仅发送上方固定字段。请在自己的设备上操作。":"本台账不足10张，已限制同步。可导出本地报告。"});
 when("repo","input",clearSync);when("sync","click",async()=>{const secret=$("pat").value;$("pat").value="";$("sync").disabled=true;try{const result=await db.syncSummary({repo:$("repo").value.trim(),mode,token:secret,confirmed:$("approve").checked,preview:previewPayload});$("syncState").textContent=(result.unchanged?"相同摘要已存在 · ":"已同步 · ")+result.path}catch(e){$("syncState").textContent=e.message}finally{$("sync").disabled=false;$("approve").checked=false}});
-window.addEventListener("focus",()=>{if(!inputsLocked&&tab!=="cases"&&tab!=="reports")perform(refresh)});
+window.addEventListener("focus",()=>{if(!inputsLocked&&["overview","analytics"].includes(tab))perform(refresh)});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-refresh().catch(e=>info("无法打开本机台账："+e.message));
+function openLinkedView(){
+ if(location.hash==="#detect")return startDetection();
+ if(location.hash==="#stats")displayTab("analytics");
+ if(location.hash==="#risk-map")displayTab("map");
+}
+window.addEventListener("hashchange",()=>perform(openLinkedView));
+refresh().then(openLinkedView).catch(e=>info("无法打开本机台账："+e.message));

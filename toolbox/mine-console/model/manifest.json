@@ -1,0 +1,40 @@
+{
+  "schema": "drivecue-onnx-1",
+  "name": "RF-DETR-S L / Aboth · seed 17",
+  "size": 640,
+  "classes": [
+    "cigarette",
+    "device_low",
+    "device_head",
+    "earphone",
+    "yawn"
+  ],
+  "checkpoint_sha256": "9db9e9268e82a3c39842bcdf8987d5955a53bd01e51503ec70a34ff1bac21093",
+  "sha256": "9ecff721e93f93c683124400c09b0ef289dbd1ab1db0eb94d61dc788c857a754",
+  "threshold": 0.21,
+  "bytes": 116021395,
+  "input": "rgb",
+  "outputs": [
+    "boxes",
+    "scores",
+    "labels"
+  ],
+  "opset": 17,
+  "parts": [
+    {
+      "file": "drivecue-1.bin",
+      "bytes": 41943040,
+      "sha256": "fee00cd2f2a05e6f83c118fae303c8820c54252ab6bfe5a1c461728fbf29ffc8"
+    },
+    {
+      "file": "drivecue-2.bin",
+      "bytes": 41943040,
+      "sha256": "275839f42820efd5ddd1252c9d3c75c77fa6e242f8c5bd1be88c63949d99eefd"
+    },
+    {
+      "file": "drivecue-3.bin",
+      "bytes": 32135315,
+      "sha256": "aa476819ce25fa3f976076dc6d68cfd655b200990968a66023befcf6693deee7"
+    }
+  ]
+}

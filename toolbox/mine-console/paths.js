@@ -6,15 +6,91 @@ export const branches={
   A4:{name:"分心行为",coverage:"四类视觉线索",need:"烟支、低位设备、头侧设备或耳机只说明画面出现目标。先确认车辆是否作业、物品用途及适用规则。",checks:["头侧对讲机先核实是否为岗位允许的调度通信，停车或合规通信可登记合规。","区分已佩戴和未佩戴耳机、手持查看与通话，允许司机补充情境。","由班组复核现场纠偏与通信约定；涉及外委时再查准入、培训和双方规则一致性。"]},
   A5:{name:"疲劳表征",coverage:"哈欠视觉线索",need:"一次张口不足以认定疲劳驾驶。补充前后片段、当班连续作业时长和休息安排。",checks:["先核对是否说话、遮挡或画质导致的误识。","由调度核查班次、休息和连续作业记录，必要时按企业制度安排替班或休息。","复验检查排班措施及执行情况；不得据图诊断健康状况。"]}
 };
-export const publicProfile={schema:"demo",name:"公开教学图谱",nodes:{context:"现场情境",review:"岗位复核",schedule:"班次与休息",A4:"可疑分心表征",A5:"待核疲劳表征"},chains:[{path:["context","review","A4"],theme:"调度通信核查示例"},{path:["schedule","review","A5"],theme:"疲劳表征核查示例"}]};
-export function parseProfile(data){
- if(data?.schema!=="drivecue-paths-1" || !/^[a-f0-9]{64}$/.test(data.documentSha256) || !Array.isArray(data.chains) || data.chains.length!==6 || !data.nodes || Object.keys(data.nodes).length!==21) throw Error("请使用由最终返修稿生成的 mine-profile.json（21项因素、6条候选路径）。");
- for(const [k,v] of Object.entries(data.nodes)) if(!/^(?:O[1-5]|S[1-4]|P[1-7]|A[1-5])$/.test(k)|| typeof v!=="string" || !v.trim()||v.length>90)throw Error("因素字典无效");
- const ids=new Set();
- for(const c of data.chains){
-   if(!Array.isArray(c.path)||c.path.length<3||c.path.length>5||new Set(c.path).size!==c.path.length||c.path.some(n=>!Object.hasOwn(data.nodes,n))||!Object.hasOwn(branches,c.path.at(-1))||!Number.isFinite(c.strength)||c.strength<=0||typeof c.theme!=="string"||c.theme.length>100)throw Error("候选路径的节点或强度无效");
-   ids.add(c.path.join("/"));
- }
- if(ids.size!==6)throw Error("存在重复路径");
- return data;
-}
+// Authored and approved for the public study interface. The digest identifies the source manuscript.
+export const paperProfile = {
+  "schema": "drivecue-paths-1",
+  "name": "最终返修稿 · 表6",
+  "documentSha256": "fe113791d335445145a81781aa66b906c6275041b10eff38cc04da25cef0a97e",
+  "nodes": {
+    "O1": "安全文化与主体责任落实不足",
+    "O2": "制度、操作规程与技术标准不完善",
+    "O3": "生产组织与疲劳管理不合理",
+    "O4": "外委承包商一体化管理不足",
+    "O5": "安全投入与车辆全生命周期管理不足",
+    "S1": "现场监督与违章纠正不到位",
+    "S2": "教育培训与岗位胜任管理不到位",
+    "S3": "风险辨识与隐患排查治理不到位",
+    "S4": "作业计划、技术措施与调度协同不到位",
+    "P1": "疲劳及健康适岗状态不良",
+    "P2": "风险认知与安全意识不足",
+    "P3": "驾驶技能与应急处置能力不足",
+    "P4": "注意力分散与认知资源占用",
+    "P5": "侥幸、冒险及习惯性违章倾向",
+    "P6": "作业环境及道路条件不良",
+    "P7": "车辆技术及人机感知条件不良",
+    "A1": "违反操作规程的驾驶操纵",
+    "A2": "违反矿区交通运行规则",
+    "A3": "安全确认及防护措施违规",
+    "A4": "分心性驾驶行为",
+    "A5": "疲劳驾驶及疲劳表征"
+  },
+  "chains": [
+    {
+      "path": [
+        "O4",
+        "S1",
+        "A4"
+      ],
+      "strength": 0.1458,
+      "theme": "外委管理—监督—分心"
+    },
+    {
+      "path": [
+        "O3",
+        "P1",
+        "A5"
+      ],
+      "strength": 0.1341,
+      "theme": "疲劳管理—疲劳行为"
+    },
+    {
+      "path": [
+        "O1",
+        "S1",
+        "P5",
+        "A1"
+      ],
+      "strength": 0.1302,
+      "theme": "安全文化—监督—习惯性违章"
+    },
+    {
+      "path": [
+        "O5",
+        "P7",
+        "A1"
+      ],
+      "strength": 0.1227,
+      "theme": "车辆管理—技术状态—驾驶操纵"
+    },
+    {
+      "path": [
+        "S2",
+        "P2",
+        "P5",
+        "A3"
+      ],
+      "strength": 0.1149,
+      "theme": "培训—认知—安全防护"
+    },
+    {
+      "path": [
+        "O2",
+        "S4",
+        "P6",
+        "A1"
+      ],
+      "strength": 0.1142,
+      "theme": "制度—调度—环境—驾驶操纵"
+    }
+  ]
+};

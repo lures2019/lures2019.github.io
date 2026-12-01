@@ -101,7 +101,7 @@ export function letterboxRGB(rgba, w, h) {
 }
 
 async function detectLocal(bitmap) {
-  if (!active) throw new Error("请先载入私人模型包。");
+  if (!active) throw new Error("请先等默认模型准备完成。");
   if (busy) throw new Error("请等待当前识别或模型载入完成。");
   const w=bitmap.width, h=bitmap.height;
   if (!(w>0 && h>0 && w*h<=16000000 && w<=16384 && h<=16384)) throw new Error("图片过大或无效，请选择不超过1600万像素的画面。");

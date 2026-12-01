@@ -1,0 +1,17 @@
+矿安循迹 · 驾驶安全工作台 / Public model attribution
+
+Base model: RF-DETR Small object detection, by Roboflow and RF-DETR contributors.
+RF-DETR Small code and base detection weights are distributed under the Apache
+License, Version 2.0. The upstream core license is supplied in LICENSE-RF-DETR.txt.
+Upstream project: https://github.com/roboflow/rf-detr
+Upstream model licenses: https://roboflow.com/model-licenses/rf-detr
+RF-DETR uses the DINOv2 backbone developed by Meta AI.
+DINOv2: https://github.com/facebookresearch/dinov2
+
+Changes in this distribution: a project-specific L architecture modification,
+fine-tuning for five visible driving cues, a fixed evaluation threshold and an
+ONNX opset 17 export split into three binary parts. The published graph is a
+modified research artifact. Roboflow and Meta have not endorsed this project.
+The model card is manifest.json. Its graph checksum identifies the exact export.
+
+本页公开分发的是五类检测模型的推理图。训练图像、企业记录、未发表论文的路径配置和原始训练检查点由各自权利人管理。

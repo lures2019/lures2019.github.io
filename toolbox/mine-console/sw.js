@@ -1,6 +1,8 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261201-r5";
-const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./store.js","./worklists.js","./app.css","./mine-night.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
+const CACHE = PREFIX+"20261201-r6";
+const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./gallery.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
+shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
+shell.push("./field-routes-data.js","./field-routes.js");
 const runtime = ["./vendor/ort.wasm.min.mjs","./vendor/ort-wasm-simd-threaded.mjs","./vendor/ort-wasm-simd-threaded.wasm"];
 function typed(response,url){
  const type=url.endsWith(".mjs")?"text/javascript":url.endsWith(".wasm")?"application/wasm":null;
@@ -19,6 +21,7 @@ self.addEventListener("fetch", event=>{
  if(req.method!=="GET"||url.search||!req.url.startsWith(scope))return;
  const rel=req.url.slice(scope.length);
  if(!shell.includes("./"+rel)&&!/^vendor\/ort[\w.-]+\.(wasm|mjs)$/.test(rel))return;
- event.respondWith((async()=>{const c=await caches.open(CACHE);const cached=await c.match(req);if(cached)return typed(cached,url.pathname);
- const res=await fetch(req);if(res.ok&&res.type==="basic")await c.put(req,res.clone());return typed(res,url.pathname)})());
+ event.respondWith((async()=>{let c;
+ try{c=await caches.open(CACHE);const cached=await c.match(req);if(cached)return typed(cached,url.pathname)}catch{}
+ const res=await fetch(req);if(c&&res.ok&&res.type==="basic"){try{await c.put(req,res.clone())}catch{}}return typed(res,url.pathname)})());
 });
