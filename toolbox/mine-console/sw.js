@@ -1,0 +1,24 @@
+const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
+const CACHE = PREFIX+"20261201-r4";
+const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./store.js","./app.css","./manifest.webmanifest","./icon192.png","./icon512.png"];
+const runtime = ["./vendor/ort.wasm.min.mjs","./vendor/ort-wasm-simd-threaded.mjs","./vendor/ort-wasm-simd-threaded.wasm"];
+function typed(response,url){
+ const type=url.endsWith(".mjs")?"text/javascript":url.endsWith(".wasm")?"application/wasm":null;
+ if(!type||!response.ok||response.headers.get("content-type")?.split(";")[0]===type)return response;
+ const headers=new Headers(response.headers);headers.set("Content-Type",type);
+ return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
+self.addEventListener("message",event=>{
+ if(event.data!=="prepare-runtime"||!event.ports[0])return;
+ event.waitUntil((async()=>{try{const c=await caches.open(CACHE);await c.addAll(runtime);event.ports[0].postMessage("ok")}catch{event.ports[0].postMessage("error")}})());
+});
+self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(shell))));
+self.addEventListener("activate",event=>event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k))))])));
+self.addEventListener("fetch", event=>{
+ const req=event.request,url=new URL(req.url),scope=self.registration.scope;
+ if(req.method!=="GET"||url.search||!req.url.startsWith(scope))return;
+ const rel=req.url.slice(scope.length);
+ if(!shell.includes("./"+rel)&&!/^vendor\/ort[\w.-]+\.(wasm|mjs)$/.test(rel))return;
+ event.respondWith((async()=>{const c=await caches.open(CACHE);const cached=await c.match(req);if(cached)return typed(cached,url.pathname);
+ const res=await fetch(req);if(res.ok&&res.type==="basic")await c.put(req,res.clone());return typed(res,url.pathname)})());
+});
