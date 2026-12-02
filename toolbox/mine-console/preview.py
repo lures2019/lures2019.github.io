@@ -35,6 +35,8 @@ def fetch_model(folder="model"):
         "model-a": ("8463283147cb7a427421a466d87faf66a0953f475f2178d8f0bc7b3c38a781bd",
                     "4db34550c2436f7343bef6a6fce4672556b422980c4262addb1a2da4a41447cd",
                     (41943040, 41943040, 31408124)),
+        "model-dfine": ("45d01fb7e9faa50307a5a186aa217cc6a8d487133b19a86b947d9160e09c89f6", "a6708c43c8418e29c650be419c2ee7d16a3501b0df1e377109eff30962f09d5f", (41651405,)),
+        "model-retina": ("a07a7b3ea6ca69b8f27af11ab1a3ba2a8378d83e822f35c52321bb325ee01f03", "14472fea38f37f9331da116e280ade7e3227eef14af247560d57c12b6360a282", (41943040, 41943040, 41943040, 20221696)),
     }[folder]
     model_dir = ROOT / folder
     manifest = json.loads((model_dir / "manifest.json").read_text(encoding="utf-8"))
@@ -120,6 +122,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not feed or time.time() - feed.stat().st_mtime > 5:
                 raise OSError("Camera frame is stale")
             with feed.open("rb") as source:
+                frame_id = str(os.fstat(source.fileno()).st_mtime_ns)
                 frame = source.read(1024 * 1024 + 1)
             if not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9") or len(frame) > 1024 * 1024:
                 raise OSError("Invalid camera frame")
@@ -129,6 +132,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "image/jpeg")
         self.send_header("Content-Length", str(len(frame)))
+        self.send_header("X-Camera-Frame-Id", frame_id)
         self.send_header("Cache-Control", "no-store")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         self.end_headers()
@@ -143,10 +147,13 @@ if __name__ == "__main__":
     parser.add_argument("--fetch-model", action="store_true", help="Verify/download the official ONNX fragments before serving")
     parser.add_argument("--fetch-only", action="store_true", help="Verify/download the model, then exit")
     parser.add_argument("--include-baseline",action="store_true",help="Also prepare the second public RF model for offline use")
+    parser.add_argument("--include-comparators", action="store_true", help="Also prepare D-FINE-S and RetinaNet for offline use")
     args=parser.parse_args()
     if args.fetch_model or args.fetch_only:
         try:
             fetch_model()
+            if args.include_comparators:
+                for name in ("model-dfine","model-retina"):fetch_model(name)
             if args.include_baseline:
                 fetch_model("model-a")
         except (OSError, ValueError, KeyError, TypeError) as error:

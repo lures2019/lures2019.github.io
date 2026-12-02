@@ -1,0 +1,30 @@
+{
+  "schema": "drivecue-onnx-1",
+  "name": "D-FINE-S / A0 · seed 17",
+  "size": 640,
+  "classes": [
+    "cigarette",
+    "device_low",
+    "device_head",
+    "earphone",
+    "yawn"
+  ],
+  "checkpoint_sha256": "a6708c43c8418e29c650be419c2ee7d16a3501b0df1e377109eff30962f09d5f",
+  "sha256": "45d01fb7e9faa50307a5a186aa217cc6a8d487133b19a86b947d9160e09c89f6",
+  "threshold": 0.64,
+  "bytes": 41651405,
+  "input": "rgb",
+  "outputs": [
+    "boxes",
+    "scores",
+    "labels"
+  ],
+  "opset": 17,
+  "parts": [
+    {
+      "file": "drivecue-1.bin",
+      "bytes": 41651405,
+      "sha256": "45d01fb7e9faa50307a5a186aa217cc6a8d487133b19a86b947d9160e09c89f6"
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+/* Transport workstation. Screen rules leave the printed handover report to app.css. */
+@media screen {
+  :root {
+    --ink: #173b3a;
+    --weak: #4d6261;
+    --muted: var(--weak);
+    --line: #ced9d7;
+    --card: #fff;
+    --accent: #08665b;
+    --rail: #142e30;
+    --surface: #eff3f2;
+    --amber: #ffd18a;
+    color: #192f32;
+    background: var(--surface);
+  }
+  .top .brand, .page h1, .hero h1, article h2 { text-wrap: balance }
+  .brand strong { letter-spacing: .045em }
+  .mark { border-radius: 8px; background: var(--rail); color: var(--amber) }
+  .top .tools a { text-underline-offset: .28em }
+  .hero { background: var(--rail); border-radius: 12px }
+  .hero h1 { color: #fff; letter-spacing: -.035em; line-height: 1.2 }
+  .hero p { color: #d7e6e4 }
+  .hero #scopeTag { color: #ffe0a6; letter-spacing: .09em; font-weight: 650 }
+  .hero .bright { background: var(--amber); color: #262d25; border-color: var(--amber) }
+  .hero .ghost { background: #183c3a; color: #fff; border-color: #78968e }
+  .hero .actions { gap: .6rem }
+  .hero .actions button { min-height: 44px }
+  .hero .actions button:focus-visible { outline-color: white }
+  .chart-total, .stage-chart, .engineering, #workspaceActivity small,
+  .camera-proof time, .camera-proof dd { font-variant-numeric: tabular-nums }
+  article { border-radius: 10px; box-shadow: 0 1px 2px #122f2e08 }
+  #overview .dashboard-charts .stage-card { background: #1a3b3a; border-color: #1a3b3a }
+  .gallery-entry { background: #e4eeec; border-color: #b9cfca }
+  .gallery-entry > div { margin-inline-end: auto }
+  .page { margin-block: .1rem 1.1rem }
+  .page::before { content: none }
+  .page h1 { letter-spacing: -.025em }
+  .page > p:last-child, .capture-head p { margin-block: .45rem .55rem }
+  .capture-head { justify-content: space-between }
+  .capture-links { gap: .2rem 1rem }
+  .capture-links > a, .capture-links > button { min-height: 44px; align-content: center }
+  .capture-scene { border: 1px solid var(--line) }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea {
+    border-color: #93a7a2;
+  }
+  input[type=checkbox], input[type=radio] { accent-color: var(--accent) }
+  #cameraPanel { margin-top: 0 }
+  #cameraPanel fieldset { padding: .65rem 1rem; margin: .8rem 0 1.05rem; background: #f3f7f5 }
+  #cameraPanel legend { padding: 0 .4rem; font-weight: 650; color: var(--ink) }
+  .engineering { gap: 0 1rem }
+  .engineering div { padding: .7rem 0 }
+  .engineering small { margin-bottom: .12rem }
+  #workspaceDialog, #galleryDialog {
+    max-height: min(90vh, 52rem); max-height: min(90dvh, 52rem);
+    border: 1px solid #9db5b0; border-radius: 14px;
+    background: white; padding: clamp(1.05rem, 2.2vw, 1.75rem);
+    box-shadow: 0 18px 65px #071e2455; overscroll-behavior: contain;
+  }
+  #workspaceDialog { width: min(35rem, calc(100% - 2rem)) }
+  #workspaceDialog::backdrop, #galleryDialog::backdrop { background: #112829ad }
+  dialog > .row:first-child { padding-bottom: .8rem; border-bottom: 1px solid var(--line) }
+  dialog > .row:first-child h2 { font-size: 1.45rem }
+  #workspaceStatus { margin: .95rem 0 1.05rem }
+  #workspaceLogin > label { margin-block: .7rem }
+  #workspaceLogin > .check { margin-bottom: .15rem; align-items: center }
+  #workspaceLogin > .check input { margin: 0; width: 1.05rem; height: 1.05rem }
+  #workspaceLogin > small { display: block }
+  #workspaceSignIn { display: block; width: 100%; min-height: 44px; margin-top: 1.15rem }
+  #workspaceMember h3 { margin: 1.25rem 0 .4rem }
+  #workspaceEvidence, #workspaceActivity { list-style: none; padding: 0; margin: 0 }
+  #workspaceEvidence li, #workspaceActivity li { border-top: 1px solid var(--line); padding: .6rem .1rem; margin: 0 }
+  .camera-proof .proof-event { border-top: 1px solid var(--line); padding: .72rem 0 }
+  .camera-proof .proof-summary { font-weight: 650; line-height: 1.5; margin: .1rem 0 }
+  .camera-proof .proof-state { display: inline-block; font-size: .86rem; font-weight: 600; color: #374e4c }
+  .camera-proof .proof-timeline { border-inline-start: 2px solid #a2bab6; padding-inline-start: .85rem }
+  .camera-proof .proof-actions { display: flex; flex-wrap: wrap; gap: .25rem .75rem; align-items: center }
+  .camera-proof .proof-actions :is(button,a), .camera-proof a {
+    min-height: 44px; align-content: center; margin-block: .12rem;
+  }
+  .camera-proof .proof-media, .camera-proof img, .camera-proof video {
+    max-width: 100%; height: auto; object-fit: contain; border-radius: 6px;
+  }
+  :is(a,button,input,select,textarea,summary):focus-visible {
+    outline: 3px solid #126559; outline-offset: 3px;
+  }
+}
+
+@media screen and (min-width: 711px) {
+  .top { min-height: 64px; background: white }
+  .page h1 { font-size: clamp(1.8rem, 2.5vw, 2.45rem) }
+  .hero { min-height: 222px; padding: 1.5rem clamp(1.4rem, 2.25vw, 2.5rem) }
+  .hero h1 { font-size: clamp(1.9rem, 2.65vw, 2.85rem) }
+  .hero .mine-scene::after {
+    background: linear-gradient(90deg, var(--rail), #142e30dc 12%, #142e3024 45%, transparent 65%);
+  }
+  .kpis {
+    gap: 0; padding-block: .9rem; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; margin-block: .85rem 1.1rem;
+  }
+  .kpis .kpi { border: 0; border-inline-end: 1px solid var(--line); border-radius: 0; padding: .15rem 1.45rem }
+  .kpis .kpi:last-child { border-inline-end: 0 }
+  .kpi strong { letter-spacing: -.025em; margin: .22rem 0 0; color: #163f3b }
+  #overview .dashboard-charts { gap: 1rem }
+  #overview .gallery-entry { margin-top: 0 }
+  #detectPanel { grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr); align-items: stretch }
+  .capture-head { min-height: 106px; margin-bottom: 1.1rem }
+  .capture-scene { width: clamp(150px, 18vw, 260px) }
+  .capture-scene img { height: 106px }
+  .capture-input-card .photo-pickers {
+    border: 1px dashed #a1b7af; background: #eff5f2; border-radius: 7px;
+    padding: clamp(.8rem, 1.35vw, 1.35rem); margin: .85rem 0;
+  }
+  .pick-source { background: white }
+  #cameraPanel :is(#evidenceStation,#cameraDevice,#cameraSource) { max-width: 36rem }
+  #cameraPanel fieldset { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1.2rem }
+  #cameraPanel fieldset > .check { align-self: center; align-items: center }
+  #cameraPanel fieldset > .check input { margin: 0; width: 1.05rem; height: 1.05rem }
+  #cameraPanel fieldset :is(small,p) { grid-column: 1/-1 }
+  #cameraPanel fieldset p { margin-bottom: .3rem }
+}
+
+@media screen and (min-width: 1100px) {
+  body:has(> nav[aria-label="功能"]) {
+    --rail-width: clamp(10.5rem, 13vw, 13rem);
+    display: grid; grid-template-columns: var(--rail-width) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto; min-height: 100vh;
+    background: linear-gradient(90deg, var(--rail) 0 var(--rail-width), var(--surface) var(--rail-width));
+  }
+  body > header.top {
+    grid-row: 1; grid-column: 1/-1; padding-inline: 1.25rem clamp(1.5rem, 3vw, 3rem);
+    background: #102b2c; color: white; border-bottom: 1px solid #375253;
+  }
+  .top .mark { border: 1px solid #697e75; background: #203f3c; line-height: 34px }
+  .top .brand small { padding-inline-start: .8rem; border-inline-start: 1px solid #708783; color: #d3e1dd }
+  .top .tools a { color: #eef3f1 }
+  .top .tools button { min-height: 40px; background: #254644; color: white; border-color: #789591 }
+  .top :is(a,button):focus-visible, body > nav button:focus-visible { outline-color: var(--amber) }
+  body > nav[aria-label="功能"] {
+    grid-row: 2/4; grid-column: 1; align-self: start;
+    position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: auto;
+    flex-direction: column; gap: .35rem; padding: 1.4rem .65rem;
+    background: var(--rail); border: 0;
+  }
+  body > nav button {
+    display: flex; align-items: center; gap: .65rem; text-align: start;
+    min-height: 48px; padding: .62rem .7rem; border: 1px solid transparent;
+    border-radius: 6px; font-size: .94rem; font-weight: 550; color: #d9e6e2;
+  }
+  body > nav button:hover { background: #204447; filter: none }
+  body > nav button[aria-current="page"] {
+    color: #fff; background: #2a4c49; border-color: #53736c; box-shadow: inset 3px 0 var(--amber); font-weight: 700;
+  }
+  body > nav button::before {
+    content: ""; display: inline-block; width: 19px; height: 19px; flex: 0 0 19px;
+    background: currentColor; mask: var(--nav-icon) no-repeat center / 18px 18px;
+  }
+  body > nav button[data-tab=overview] {
+    --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Crect x='3' y='3' width='7' height='7' rx='1'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1'/%3E%3C/svg%3E");
+  }
+  body > nav button[data-tab=capture] {
+    --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cpath d='M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/svg%3E");
+  }
+  body > nav button[data-tab=cases] {
+    --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Crect x='5' y='4' width='14' height='17' rx='2'/%3E%3Cpath d='M9 4V2h6v2M8 13l3 3 5-7'/%3E%3C/svg%3E");
+  }
+  body > nav button[data-tab=map] {
+    --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Ccircle cx='12' cy='5' r='2.3'/%3E%3Ccircle cx='5' cy='19' r='2.3'/%3E%3Ccircle cx='19' cy='19' r='2.3'/%3E%3Cpath d='M12 7.5V12M5 16.5V12h14v4.5'/%3E%3C/svg%3E");
+  }
+  body > nav button[data-tab=analytics] {
+    --nav-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8'%3E%3Cpath d='M3 4v16h18M7 16v-4m5 4V6m5 10V9'/%3E%3C/svg%3E");
+  }
+  body > main {
+    grid-row: 2; grid-column: 2; width: 100%; max-width: 1560px; min-width: 0; margin-inline: auto;
+    padding: 1.45rem clamp(1.3rem, 2.4vw, 3rem) 1rem;
+  }
+  body > footer { grid-row: 3; grid-column: 2; padding-inline: clamp(1.3rem, 2.4vw, 3rem) }
+  .casegrid { grid-template-columns: minmax(260px, .7fr) minmax(0, 1.5fr) }
+}
+
+@media screen and (forced-colors: active) {
+  body > nav button[aria-current="page"] { outline: 2px solid Highlight; outline-offset: -3px }
+  body > nav button::before { display: none }
+}

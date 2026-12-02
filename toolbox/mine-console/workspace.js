@@ -30,7 +30,7 @@ window.addEventListener("storage",event=>{
   session=next;
   window.dispatchEvent(new Event("mine-session-changed"));
 });
-async function request(path,{method="GET",data,photo,authenticated=true,binary=false,identity=session,deviceLogin=false}={}){
+async function request(path,{method="GET",data,photo,form,authenticated=true,binary=false,identity=session,deviceLogin=false}={}){
   const sent=authenticated?identity:null;
   const headers={};
   if(sent?.token)headers.Authorization="Bearer "+sent.token;
@@ -39,9 +39,9 @@ async function request(path,{method="GET",data,photo,authenticated=true,binary=f
   if(photo){headers["Content-Type"]="image/jpeg";headers["X-Approved-Public"]="yes";}
   let response;
   try{
-    response=await fetch(base+"/api/"+path,{method,headers,credentials:sent?.binding||deviceLogin?"include":"omit",body:photo??(data?JSON.stringify(data):undefined),cache:"no-store",signal:AbortSignal.timeout(14000)});
+    response=await fetch(base+"/api/"+path,{method,headers,credentials:sent?.binding||deviceLogin?"include":"omit",body:form??photo??(data?JSON.stringify(data):undefined),cache:"no-store",signal:AbortSignal.timeout(form?90000:14000)});
   }catch{throw Error("工作组暂时无法连接。请检查网络后重试。");}
-  if(binary&&response.ok&&response.headers.get("Content-Type")?.startsWith("image/jpeg"))return response.blob();
+  if(binary&&response.ok&&/^(image\/jpeg|video\/mp4|video\/webm)\b/.test(response.headers.get("Content-Type")||""))return response.blob();
   let result;
   try{result=await response.json();}catch{throw Error("这台服务器暂未开通工作组。");}
   if(!response.ok){
@@ -74,6 +74,11 @@ export async function signOut(){
   try{await request("logout",{method:"POST",data:{}});}finally{forget(sent);}
 }
 export const privatePreview=id=>request("cases/"+id+"/preview",{binary:true});
+export const evidenceScope=()=>base;
+export function saveCameraEvent(form){if(!account())throw Error("工作组登录已失效。");return request("camera-events",{method:"POST",form});}
+export const cameraEvents=(id,before)=>request("cases/"+id+"/evidence"+(before?"?before="+encodeURIComponent(before):""));
+export const recentEvidence=()=>request("camera-events");
+export const eventMedia=(id,kind)=>request("camera-events/"+id+"/"+kind,{binary:true});
 export const activity=()=>request("activity");
 export const publicGallery=page=>request("gallery?page="+page,{authenticated:false});
 export const publishPhoto=photo=>request("publication",{method:"POST",photo});

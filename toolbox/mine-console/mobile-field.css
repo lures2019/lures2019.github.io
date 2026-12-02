@@ -1,0 +1,143 @@
+/* The handset keeps navigation in thumb reach while the camera or a long case is open. */
+@media screen and (max-width: 700px) {
+  body {
+    --mobile-gutter: clamp(12px, 3.5vw, 22px);
+    --mobile-nav-height: 62px;
+    padding-bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px));
+  }
+  html {
+    scroll-padding-block: 12px calc(78px + env(safe-area-inset-bottom, 0px));
+  }
+  header.top {
+    min-height: 60px;
+    padding: calc(5px + env(safe-area-inset-top, 0px)) var(--mobile-gutter) 5px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 6px;
+  }
+  .top .brand, .top .tools {
+    flex-wrap: nowrap;
+    min-width: 0;
+    gap: 6px;
+  }
+  .top .brand strong { font-size: 1.06rem; white-space: nowrap; letter-spacing: .02em; }
+  .top .brand small { display: none; }
+  .top .mark { width: 32px; height: 32px; line-height: 29px; font-size: 1.5rem; flex-shrink: 0; }
+  .top #openWorkspace {
+    max-width: min(32vw, 160px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-height: 44px;
+    padding-inline: .6rem;
+    font-size: .84rem;
+  }
+  .top .tools a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding-inline: .16rem;
+    font-size: .8rem;
+    white-space: nowrap;
+  }
+  body > nav[aria-label="功能"] {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 8;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 2px;
+    padding: 5px max(4px, env(safe-area-inset-right, 0px)) calc(5px + env(safe-area-inset-bottom, 0px)) max(4px, env(safe-area-inset-left, 0px));
+    min-height: var(--mobile-nav-height);
+    border: 0;
+    border-top: 1px solid #cad6d1;
+    background: #fcfdfb;
+    box-shadow: 0 -3px 12px rgb(18 48 38 / 7%);
+  }
+  body > nav[aria-label="功能"] button {
+    min-width: 0;
+    min-height: 48px;
+    padding: .25rem .04rem;
+    border: 0;
+    border-radius: 8px;
+    font-size: clamp(.75rem, 3.2vw, .93rem);
+    line-height: 1.2;
+    color: #43594e;
+    background: transparent;
+  }
+  body > nav[aria-label="功能"] button[aria-current="page"] {
+    background: #dcebe1;
+    color: #103e30;
+    font-weight: 750;
+  }
+  #notice { z-index: 9; bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom, 0px) + 8px); width: max-content; }
+  main, footer { min-width: 0; }
+  main button, main select, dialog button, dialog select, dialog summary { min-height: 44px; }
+  .check {
+    min-height: 44px;
+    padding-block: .45rem;
+    align-items: center;
+    line-height: 1.45;
+  }
+  .check input[type="checkbox"] {
+    width: 20px; height: 20px; flex: 0 0 20px; margin: 0; padding: 0;
+    accent-color: #19513d;
+  }
+  #cameraPanel fieldset {
+    margin: .8rem 0 1rem;
+    padding: .25rem .8rem .8rem;
+    background: #f5f8f4;
+    border: 1px solid #c9d7cd;
+    border-radius: 10px;
+  }
+  #cameraPanel legend { padding-inline: .3rem; font-weight: 700; }
+  #cameraPanel small { display: block; line-height: 1.5; }
+  #cameraPanel > .actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .45rem;
+  }
+  #cameraPanel > .actions button { width: 100%; padding-inline: .45rem; }
+  #cameraStart { grid-column: 1 / -1; }
+  #cameraStatus, #evidenceStatus { overflow-wrap: anywhere; }
+  .casegrid article:first-child { max-height: none; overflow: visible; }
+  #detail, #caseList, #workspaceActivity, #workspaceEvidence { overflow-wrap: anywhere; }
+  .camera-proof .proof-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .5rem; }
+  .camera-proof a, .camera-proof summary { min-height: 44px; align-content: center; }
+  .camera-proof a { display: inline-flex; align-items: center; }
+  #workspaceDialog, #galleryDialog {
+    inset: auto 0 0;
+    margin: 0 auto;
+    width: min(100%, 540px);
+    max-width: 100%;
+    max-height: calc(100dvh - max(12px, env(safe-area-inset-top, 0px)));
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 1rem var(--mobile-gutter) calc(1rem + env(safe-area-inset-bottom, 0px));
+    border: 1px solid #c2cec5;
+    border-bottom: 0;
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -8px 32px rgb(11 31 24 / 16%);
+  }
+  #workspaceDialog .row h2, #galleryDialog .row h2 { margin: 0; }
+  #workspaceLogin > label:not(.check) { margin-block: .7rem; }
+  #workspaceLogin > small { display: block; line-height: 1.5; margin: .05rem 0 .7rem; }
+  #workspaceSignIn { width: 100%; }
+  #workspaceMember .actions { flex-wrap: wrap; }
+  #workspaceMember :is(ul, ol) { padding-inline-start: 1.2rem; }
+  #workspaceActivity button, #workspaceEvidence button { text-align: start; }
+}
+@media screen and (max-width: 356px) {
+  .top .mark { width: 27px; height: 27px; line-height: 24px; font-size: 1.35rem; }
+  .top .brand strong { font-size: .98rem; }
+  .top #openWorkspace { max-width: 30vw; padding-inline: .4rem; }
+}
+/* Give the system keyboard and short landscape windows their vertical space. */
+@media screen and (max-width: 700px) and (max-height: 480px) {
+  body { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  body > nav[aria-label="功能"] { position: static; min-height: 48px; padding-block: 0; box-shadow: none; }
+  #notice { bottom: .5rem; }
+}

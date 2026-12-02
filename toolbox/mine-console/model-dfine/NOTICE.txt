@@ -1,0 +1,3 @@
+D-FINE-S five-class mine driving cue detector.
+Architecture and upstream implementation: https://github.com/Peterande/D-FINE. See LICENSE.txt.
+Project changes: fine-tuning on the project training split under A0, seed 17, checkpoint a6708c43c8418e29c650be419c2ee7d16a3501b0df1e377109eff30962f09d5f, frozen operating point 0.64, CPU/WASM ONNX inference export.

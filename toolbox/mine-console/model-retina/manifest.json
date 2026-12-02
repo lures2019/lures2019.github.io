@@ -1,0 +1,45 @@
+{
+  "schema": "drivecue-onnx-1",
+  "name": "RetinaNet R50-FPN v2 / A0 · seed 17",
+  "size": 640,
+  "classes": [
+    "cigarette",
+    "device_low",
+    "device_head",
+    "earphone",
+    "yawn"
+  ],
+  "checkpoint_sha256": "14472fea38f37f9331da116e280ade7e3227eef14af247560d57c12b6360a282",
+  "sha256": "a07a7b3ea6ca69b8f27af11ab1a3ba2a8378d83e822f35c52321bb325ee01f03",
+  "threshold": 0.87,
+  "bytes": 146050816,
+  "input": "rgb",
+  "outputs": [
+    "boxes",
+    "scores",
+    "labels"
+  ],
+  "opset": 17,
+  "parts": [
+    {
+      "file": "drivecue-1.bin",
+      "bytes": 41943040,
+      "sha256": "4883f1c9d81674e5fa28d0d286b71bae1e0cef634be83d351f881146c4b15cea"
+    },
+    {
+      "file": "drivecue-2.bin",
+      "bytes": 41943040,
+      "sha256": "876719acf685e13de7a4a358527cfcea67f5474bcddc3b22418cbfbd5d5829f2"
+    },
+    {
+      "file": "drivecue-3.bin",
+      "bytes": 41943040,
+      "sha256": "a98bca1b9762c27b38c2eea33a53485996c1367af24804a4f6e08f85f1f968dc"
+    },
+    {
+      "file": "drivecue-4.bin",
+      "bytes": 20221696,
+      "sha256": "7beffc305dbd02614ae624b9b26fbdde92f8b0e776853e13b7c0e866a9a7dc09"
+    }
+  ]
+}

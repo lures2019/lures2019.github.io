@@ -10,6 +10,12 @@ export const detectorCatalog = Object.freeze([Object.freeze({
   root:"./model-a/",sha256:"8463283147cb7a427421a466d87faf66a0953f475f2178d8f0bc7b3c38a781bd",
   checkpoint:"4db34550c2436f7343bef6a6fce4672556b422980c4262addb1a2da4a41447cd",threshold:.47,bytes:115294204
 }), Object.freeze({
+  id:"dfine_s",label:"D-FINE-S",schema:"drivecue-onnx-1",name:"D-FINE-S / A0 · seed 17",
+  root:"./model-dfine/",sha256:"45d01fb7e9faa50307a5a186aa217cc6a8d487133b19a86b947d9160e09c89f6",checkpoint:"a6708c43c8418e29c650be419c2ee7d16a3501b0df1e377109eff30962f09d5f",threshold:0.64,bytes:41651405
+}), Object.freeze({
+  id:"retinanet",label:"RetinaNet R50-FPN v2",schema:"drivecue-onnx-1",name:"RetinaNet R50-FPN v2 / A0 · seed 17",
+  root:"./model-retina/",sha256:"a07a7b3ea6ca69b8f27af11ab1a3ba2a8378d83e822f35c52321bb325ee01f03",checkpoint:"14472fea38f37f9331da116e280ade7e3227eef14af247560d57c12b6360a282",threshold:0.87,bytes:146050816
+}), Object.freeze({
   id:"yolo11n", label:"YOLO11n · 本地模型文件", manualOnly:true,
   schema:"drivecue-onnx-1",name:"YOLO11n / A0 · seed 17",threshold:.74,bytes:10595884,
   checkpoint:"f442d9ea7c90afa997cd83d97cb92a8df799f3b78d5611e7d1e16abb455b7f39",

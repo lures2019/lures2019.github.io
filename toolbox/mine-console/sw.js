@@ -1,8 +1,8 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261202-r11";
-const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
+const CACHE = PREFIX+"20261202-r12";
+const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./camera-evidence.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
-shell.push("./field-routes-data.js","./field-routes.js");
+shell.push("./field-ui.css","./mobile-field.css","./field-routes-data.js","./field-routes.js");
 const runtime = ["./vendor/ort.wasm.min.mjs","./vendor/ort-wasm-simd-threaded.mjs","./vendor/ort-wasm-simd-threaded.wasm"];
 function typed(response,url){
  const type=url.endsWith(".mjs")?"text/javascript":url.endsWith(".wasm")?"application/wasm":null;
@@ -18,7 +18,7 @@ self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(
 self.addEventListener("activate", event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
  // Both previous releases shipped these exact runtime files.
- const previous=[PREFIX+"20261202-r10",PREFIX+"20261202-r9"].find(k=>keys.includes(k));
+ const previous=[PREFIX+"20261202-r11",PREFIX+"20261202-r10",PREFIX+"20261202-r9"].find(k=>keys.includes(k));
  if(previous){
   const from=await caches.open(previous), to=await caches.open(CACHE);
   for(const path of runtime){
@@ -31,8 +31,17 @@ self.addEventListener("activate", event=>event.waitUntil((async()=>{
  await self.clients.claim();
 })()));
 self.addEventListener("fetch", event=>{
- const req=event.request,url=new URL(req.url),scope=self.registration.scope;
- if(req.method!=="GET"||url.search||!req.url.startsWith(scope))return;
+ let req=event.request;
+ const url=new URL(req.url),scope=self.registration.scope;
+ if(req.method!=="GET"||!req.url.startsWith(scope))return;
+ if(url.search){
+  // Navigation options are read by the page. The same static HTML serves all of them.
+  if(req.mode!=="navigate")return;
+  const page=url.pathname.slice(new URL(scope).pathname.length);
+  if(!["","index.html","guide/","guide/index.html"].includes(page))return;
+  url.search="";
+  req=new Request(url.href);
+ }
  const rel=req.url.slice(scope.length);
  if(!shell.includes("./"+rel)&&!/^vendor\/ort[\w.-]+\.(wasm|mjs)$/.test(rel))return;
  event.respondWith((async()=>{let c;

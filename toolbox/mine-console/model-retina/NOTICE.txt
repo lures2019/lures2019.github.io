@@ -1,0 +1,3 @@
+RetinaNet R50-FPN v2 five-class mine driving cue detector.
+Architecture and upstream implementation: https://github.com/pytorch/vision. See LICENSE.txt.
+Project changes: fine-tuning on the project training split under A0, seed 17, checkpoint 14472fea38f37f9331da116e280ade7e3227eef14af247560d57c12b6360a282, frozen operating point 0.87, CPU/WASM ONNX inference export.

@@ -54,3 +54,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 
 .capture-links,.photo-pickers{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem}.capture-links a{color:#185849;font-weight:650}.photo-pickers{margin:1rem 0}.pick-source{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:115px;min-height:46px;padding:8px 18px;margin:0;overflow:hidden;border:1px solid #829f92;background:#eaf1e9;border-radius:8px;color:#1c4e40;cursor:pointer;font-weight:650}.pick-source input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.pick-source:focus-within{outline:3px solid #18745a;outline-offset:3px}
 #darkReview{border-top:1px solid #d4ded5;margin:1rem 0;padding:12px 0}#darkCanvas{width:100%;height:auto}
+
+.camera-proof{margin-block:1rem}.camera-proof dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35rem .8rem}.camera-proof dt{color:var(--muted)}.camera-proof dd{margin:0;overflow-wrap:anywhere}.camera-proof img,.camera-proof video{display:block;max-width:100%;max-height:32rem}.camera-proof a{display:inline-block;margin:.5rem .8rem .5rem 0}
