@@ -11,7 +11,8 @@ async function seed(page){
     const model=detectorCatalog[0],canvas=document.createElement("canvas");canvas.width=160;canvas.height=90;
     const ctx=canvas.getContext("2d"),run=crypto.randomUUID();
     ctx.fillStyle="teal";ctx.fillRect(0,0,160,90);ctx.fillStyle="white";ctx.fillText(run,5,20);
-    const photo=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg"));
+    const grab=()=>new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg"));
+    const photo=await grab(),additional=[];
     const stream=canvas.captureStream(10),sink=document.createElement("video");
     sink.muted=true;sink.srcObject=stream;document.body.append(sink);
     const starting=sink.play();ctx.fillRect(0,40,10,10);await starting;
@@ -21,7 +22,11 @@ async function seed(page){
       rec.onstop=()=>resolve(new Blob(chunks,{type:"video/webm"}));
     });
     rec.start(200);
-    for(let i=0;i<10;i++){ctx.fillRect(2+i*5,50,5,5);await new Promise(r=>setTimeout(r,150));}
+    for(let i=0;i<10;i++){
+      ctx.fillRect(2+i*5,50,5,5);
+      if(i===3||i===8)additional.push(await grab());
+      await new Promise(r=>setTimeout(r,150));
+    }
     rec.stop();const video=await clip;stream.getTracks().forEach(t=>t.stop());sink.remove();
     async function hash(blob){
       const bytes=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
@@ -33,7 +38,14 @@ async function seed(page){
       modelSha256:model.sha256,threshold:model.threshold,width:160,height:90,photoSha256:await hash(photo),
       clipSha256:await hash(video),clipState:"complete",clipNote:"合成短片",durationMs:1500,clipStart:at,
       clipEnd:new Date(Date.parse(at)+1500).toISOString()};
-    const form=new FormData();form.set("metadata",JSON.stringify(metadata));form.set("photo",photo,"test.jpg");form.set("clip",video,"test.webm");
+    const form=new FormData(),kinds=["photo","frame-middle","frame-end"],times=[0,450,1200];
+    metadata.frames=[];
+    for(const [i,blob] of [photo,...additional].entries()){
+      const kind=kinds[i];metadata.frames.push({kind,at:new Date(Date.parse(at)+times[i]).toISOString(),
+        sha256:await hash(blob),bytes:blob.size,width:160,height:90});
+      form.set(kind,blob,kind+".jpg");
+    }
+    form.set("metadata",JSON.stringify(metadata));form.set("clip",video,"test.webm");
     const event=await db.saveCameraEvent(form);metadata.id=crypto.randomUUID();form.set("metadata",JSON.stringify(metadata));
     const other=await db.saveCameraEvent(form);
     return {id:event.id,other:other.id,caseId:event.caseId,otherCase:other.caseId};
@@ -82,13 +94,22 @@ async function recordAction(page,action,note,extras={}){
     await driver.getByText(/驾驶员可查看/).waitFor();assert.equal(await driver.locator("form").count(),0);
     await dialog.getByRole("button",{name:"查看原始抓拍"}).click();
     await desktop.waitForFunction(()=>document.querySelector("#eventReviewDialog img")?.naturalWidth===160);
+    for(const title of ["过程抓拍","末段抓拍"]){
+      await dialog.getByRole("button",{name:"查看"+title}).click();
+      await dialog.getByRole("img",{name:new RegExp(title)}).waitFor();
+      await dialog.getByText(new RegExp(title+" · .*北京时间")).waitFor();
+    }
     await dialog.getByRole("button",{name:"查看原始短视频"}).click();
     await dialog.locator("video").evaluate(async video=>{video.muted=true;await video.play();});
     await desktop.waitForFunction(()=>document.querySelector("#eventReviewDialog video")?.currentTime>.05);
     await dialog.getByRole("button",{name:"收起原件"}).click();assert.equal(await dialog.locator("video,img").count(),0);
     const active=dialog.locator(".er-class:visible"),choose=id=>dialog.locator('[data-er-class="'+id+'"]').click();
     await choose(4);await active.locator("details summary").click();
-    assert.ok(await active.locator('option[value="supported"]').isDisabled());
+    const supported=active.locator('option[value="supported"]');
+    assert.equal(await supported.evaluate(n=>n.disabled),true,JSON.stringify({
+      status:await dialog.locator(".er-state").textContent(),tab:await dialog.locator('[data-er-class="4"]').innerText(),
+      option:await supported.evaluate(n=>n.outerHTML),errors
+    }));
     await active.getByLabel("搜索路径").fill("CK-02");assert.equal(await active.getByLabel("核查路径",{exact:true}).locator("option").count(),2);
     await active.getByLabel("查找范围").selectOption("all");await active.getByLabel("搜索路径").fill("CK-04");
     assert.equal(await active.getByLabel("核查路径",{exact:true}).locator("option").count(),2);

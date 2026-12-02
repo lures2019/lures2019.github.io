@@ -17,3 +17,5 @@ Software and model notices for the browser runtime and other components are incl
 ## Edge monitoring and shift reports
 
 [Installation and isolated replay](Projects/mine_console/edge/README.md) · [period statistics](Projects/mine_console/web/management-metrics.js) · [local briefing assistant](Projects/mine_console/report_assistant.py). Only synthetic footage is used by CI. Field footage and workplace records stay in the private workgroup.
+
+[Complete browser source, media notices and offline kit](https://github.com/lures2019/lures2019.github.io/tree/master/toolbox/mine-console). The static site is distributed from master; the edge collector, authenticated review backend, reporting source and architecture-specific trained weights live on this branch.
