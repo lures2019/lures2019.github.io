@@ -1,5 +1,5 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261202-r23";
+const CACHE = PREFIX+"20261202-r24";
 const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./camera-evidence.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 shell.push("./guide/training-cover.webp","./guide/training.js");
 shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
@@ -22,7 +22,7 @@ self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(
 self.addEventListener("activate", event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
  // These releases shipped the same runtime files.
- const previous=["r22","r21","r20","r19","r18","r17","r16","r15","r14","r13","r12","r11","r10","r9"].map(version=>PREFIX+"20261202-"+version).find(k=>keys.includes(k));
+ const previous=["r23","r22","r21","r20","r19","r18","r17","r16","r15","r14","r13","r12","r11","r10","r9"].map(version=>PREFIX+"20261202-"+version).find(k=>keys.includes(k));
  if(previous){
   const from=await caches.open(previous), to=await caches.open(CACHE);
   for(const path of runtime){
