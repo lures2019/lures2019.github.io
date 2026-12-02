@@ -1,6 +1,8 @@
 // Local records describe image-level cues. The audit trail is kept on this device.
 import {fieldRoutes} from "./field-routes-data.js";
+import {fieldProfile} from "./paths.js";
 const fieldRoutePaths=new Map(fieldRoutes.map(([id,nodes])=>[id,nodes.join("/")]));
+const checkRoutePaths=new Map(fieldProfile.chains.map(c=>[c.id,c.path.join("/")]));
 const DB_NAME = "drivecue-mine-console-v1";
 const TABLE = "cases";
 const MODES = new Set(["demo", "field"]);
@@ -98,7 +100,7 @@ function cleanDetection(item, width, height) {
   return {classId: item.classId, score: item.score, box: [x1, y1, x2, y2]};
 }
 
-function initialRecord({mode, imageHash, model, detections, width, height}, id, stamp, firstAt = stamp) {
+export function initialRecord({mode, imageHash, model, detections, width, height}, id, stamp, firstAt = stamp, creator = "系统") {
   checkMode(mode);
   if (typeof imageHash !== "string" || !/^[0-9a-f]{64}$/i.test(imageHash)) throw new Error("图片缺少 SHA-256 身份。");
   if (![width, height].every(n => Number.isSafeInteger(n) && n > 0 && n <= 65535)) throw new Error("原图尺寸无效。");
@@ -108,7 +110,7 @@ function initialRecord({mode, imageHash, model, detections, width, height}, id, 
     id, mode, imageHash: imageHash.toLowerCase(), model: cleanText(model, "模型版本", 180),
     width, height, detections: boxes, status: "pending", revision: 1, createdAt: stamp, updatedAt: stamp,
     owner: "", due: "", findingIndices: [],
-    history: [audit("create", "系统", boxes.length ? "预测已登记，等待人工复核。" : "已登记图像，模型在当前阈值下未给出目标。", {at: firstAt})]
+    history: [audit("create", cleanText(creator,"登记人",64), boxes.length ? "预测已登记，等待人工复核。" : "已登记图像，模型在当前阈值下未给出目标。", {at: firstAt})]
   };
 }
 export async function createCase(input) {
@@ -134,23 +136,31 @@ export function allowedActions(record) {
   if (!Object.hasOwn(NEXT, record?.status)) return [];
   return [...NEXT[record.status].filter(action => action !== "confirm" || record.detections.length), "comment"];
 }
-function cleanPathReview(value) {
-  if (!value || typeof value !== "object" || typeof value.branch !== "string" || !/^A[1-5]$/.test(value.branch) ||
-      !["demo","paper","field","manual"].includes(value.kind) ||
+function cleanPathReview(value, replay) {
+  if (!value || typeof value !== "object" || typeof value.branch !== "string" || !/^(A[1-5]|OTHER)$/.test(value.branch) ||
+      !["demo","paper","field","manual","custom","check"].includes(value.kind) ||
+      (value.branch==="OTHER" && value.kind!=="custom") ||
       !["unknown","supported","contradicted","unrelated"].includes(value.disposition)) {
-    throw new Error("人工核查的分支、来源类别或意见无效。");
+    throw new Error("请选择有效的现场情况和核查意见。");
   }
   const source = cleanText(value.source, "路径来源", 64);
   if ((value.kind === "paper" && !/^[0-9a-f]{64}$/.test(source)) ||
       (value.kind === "demo" && source !== "public-demo") ||
-      (value.kind === "manual" && source !== "manual")) throw new Error("路径来源标识与来源类型不一致。");
+      (["manual","custom"].includes(value.kind) && source !== "manual")) throw new Error("核查方向与所选条目不一致。");
+  if(value.kind==="manual" && !replay)throw new Error("请填写具体的自定义核查方向。");
   const nodes = value.nodes;
   if (!Array.isArray(nodes) || nodes.length > 5 || new Set(nodes).size !== nodes.length ||
       nodes.some(node => typeof node !== "string" || !/^(?:O[1-5]|S[1-4]|P[1-7]|A[1-5])$/.test(node)) ||
       (nodes.length > 0 && (nodes.at(-1) !== value.branch || nodes.slice(0,-1).some(n => n.startsWith("A")))) ||
       (value.kind === "paper" && nodes.length === 1) ||
+      (value.kind === "custom" && nodes.length!==0) ||
+      (value.kind === "check" && checkRoutePaths.get(source)!==nodes.join("/")) ||
       (value.kind === "field" && fieldRoutePaths.get(source)!==nodes.join("/"))) throw new Error("路径编号、因素节点或末端行为与登记的分支不一致。");
+  const extra={};
+  if(value.kind==="custom")extra.direction=cleanText(value.direction,"要核查的具体问题",200);
+  if(value.context!==undefined)extra.context=cleanText(value.context,"现场情境",240);
   return {branch:value.branch, nodes:[...nodes], kind:value.kind, source, disposition:value.disposition,
+    ...extra,
     evidence:cleanText(value.evidence, "核查证据或待取证说明", 800), advice:cleanText(value.advice, "管理建议", 800)};
 }
 // Keep published template revisions available so an older handover can be replayed.
@@ -175,7 +185,7 @@ export function checklistNote(input) {
   const lines=t.items.map((item,i)=>item+"（"+CHECK_RESPONSES[v.answers[i]]+"）");
   return [t.name+" ["+v.key+"]", ...lines, "材料或待补证据："+v.evidence].join(" ｜ ");
 }
-function applyAction(record, action, details, at) {
+export function applyAction(record, action, details, at, replay=false) {
   const actor = cleanText(details.actor, "操作人代号", 64);
   const note = cleanText(details.note, "复核理由或说明");
   if (!allowedActions(record).includes(action)) throw new Error("此操作不适用于当前状态。");
@@ -187,10 +197,11 @@ function applyAction(record, action, details, at) {
   }
   if (details.pathReview !== undefined) {
     if (action !== "comment") throw new Error("请通过补充说明保存人工路径核查。");
-    extra.pathReview = cleanPathReview(details.pathReview);
+    extra.pathReview = cleanPathReview(details.pathReview,replay);
   }
   if (action === "confirm") {
     const indices = details.findingIndices ?? [];
+    if(!replay && !indices.length)throw new Error("请至少勾选一个有证据支持的候选框。");
     if (!Array.isArray(indices) || indices.some(i => !Number.isInteger(i) || i < 0 || i >= record.detections.length)) throw new Error("复核框索引无效。");
     record.findingIndices = [...new Set(indices)].sort((a,b) => a-b);
     extra.findingIndices = record.findingIndices;
@@ -265,11 +276,11 @@ function replayCase(input, mode) {
   if (!Array.isArray(input.history) || !input.history.length || input.revision !== input.history.length) {
     throw new Error("备份记录的版本与审计步骤数不一致。");
   }
-  const record = initialRecord(input, input.id, isoStamp(input.createdAt), isoStamp(input.history[0]?.at));
+  const record = initialRecord(input, input.id, isoStamp(input.createdAt), isoStamp(input.history[0]?.at),input.history[0]?.actor);
   // Replay exactly the same rules as a live user edit; reconstructed fields are the only ones saved.
   for (const entry of input.history.slice(1)) {
     if (!entry || typeof entry !== "object") throw new Error("备份审计项无效。");
-    applyAction(record, entry.action, entry, isoStamp(entry.at));
+    applyAction(record, entry.action, entry, isoStamp(entry.at),true);
   }
   if (!sameJSON(record, input)) throw new Error("备份记录与逐项重放的审核历史不一致。");
   return record;

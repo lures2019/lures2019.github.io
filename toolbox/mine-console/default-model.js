@@ -1,16 +1,26 @@
 // Retrieve the frozen deployment graph in independently verifiable blocks.
 // Caching each completed block allows retries without fetching the earlier blocks again.
-const ROOT = new URL("./model/", import.meta.url);
-const GRAPH = "9ecff721e93f93c683124400c09b0ef289dbd1ab1db0eb94d61dc788c857a754";
-const BYTES = 116021395;
+// Entries are added only after the model export, operating point and licence are verified.
+export const detectorCatalog = Object.freeze([Object.freeze({
+  id:"rfdetr-l",label:"默认模型",schema:"drivecue-onnx-1",name:"RF-DETR-S L / Aboth · seed 17",
+  root:"./model/",sha256:"9ecff721e93f93c683124400c09b0ef289dbd1ab1db0eb94d61dc788c857a754",
+  checkpoint:"9db9e9268e82a3c39842bcdf8987d5955a53bd01e51503ec70a34ff1bac21093",threshold:.21,bytes:116021395
+}), Object.freeze({
+  id:"rfdetr-a",label:"RF-DETR-S · 原始基线",schema:"drivecue-onnx-1",name:"RF-DETR-S A / A0 · seed 17",
+  root:"./model-a/",sha256:"8463283147cb7a427421a466d87faf66a0953f475f2178d8f0bc7b3c38a781bd",
+  checkpoint:"4db34550c2436f7343bef6a6fce4672556b422980c4262addb1a2da4a41447cd",threshold:.47,bytes:115294204
+}), Object.freeze({
+  id:"yolo11n", label:"YOLO11n · 本地模型文件", manualOnly:true,
+  schema:"drivecue-onnx-1",name:"YOLO11n / A0 · seed 17",threshold:.74,bytes:10595884,
+  checkpoint:"f442d9ea7c90afa997cd83d97cb92a8df799f3b78d5611e7d1e16abb455b7f39",
+  sha256:"dbf2c6d0600a8e49d52fbf5d015aeb82452394c6eeef12095ea5f6b5c5ed9260"
+})]);
 const BLOCK = 40 * 1024 * 1024;
-const manifestURL = new URL("manifest.json", ROOT).href;
-const cacheName = "drivecue-model:" + ROOT.href + GRAPH;
 
-function validate(meta) {
-  if (meta.sha256 !== GRAPH || meta.bytes !== BYTES || !Array.isArray(meta.parts) ||
-      meta.parts.length !== 3 || meta.parts.some((part, i) =>
-        part.file !== "drivecue-" + (i + 1) + ".bin" || part.bytes !== Math.min(BLOCK, BYTES - i * BLOCK) ||
+function validate(meta,registered) {
+  if (meta.sha256 !== registered.sha256 || meta.bytes !== registered.bytes || !Array.isArray(meta.parts) ||
+      meta.parts.length !== Math.ceil(registered.bytes/BLOCK) || meta.parts.some((part, i) =>
+        part.file !== "drivecue-" + (i + 1) + ".bin" || part.bytes !== Math.min(BLOCK, registered.bytes - i * BLOCK) ||
         !/^[a-f0-9]{64}$/.test(part.sha256))) throw Error("默认模型清单与本版不一致，请刷新后重试。");
 }
 async function verifyPart(blob, part) {
@@ -45,19 +55,23 @@ async function downloadPart(url, part, onProgress) {
     throw err;
   } finally { clearTimeout(timer);reader?.releaseLock(); }
 }
-export async function loadDefaultModel(onProgress) {
+export async function loadDefaultModel(onProgress,id="rfdetr-l") {
   if (!globalThis.crypto?.subtle) throw Error("请在 HTTPS 或 localhost 打开工作台。");
+  const registered=detectorCatalog.find(entry=>entry.id===id&&entry.root);
+  if(!registered)throw Error("此模型尚无已核验的浏览器发布版本。");
+  const ROOT=new URL(registered.root,import.meta.url),BYTES=registered.bytes;
+  const manifestURL=new URL("manifest.json",ROOT).href,cacheName="drivecue-model:"+ROOT.href+registered.sha256;
   let cache;
   try { cache = await caches.open(cacheName); } catch { /* Private browsing may disable storage. */ }
   let meta;
   try {
     const cached = await cache?.match(manifestURL);
-    if (cached) {meta = await cached.json();validate(meta);}
+    if (cached) {meta = await cached.json();validate(meta,registered);}
   } catch { meta = null; }
   if (!meta) {
     const response = await fetch(manifestURL,{cache:"no-cache"});
     if (!response.ok) throw Error("无法取得默认模型清单（HTTP "+response.status+"）。");
-    meta = await response.json();validate(meta);
+    meta = await response.json();validate(meta,registered);
     try { await cache?.put(manifestURL,new Response(JSON.stringify(meta))); } catch {}
   }
   let completed = 0, downloaded = 0, persisted = Boolean(cache);

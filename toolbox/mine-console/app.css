@@ -36,4 +36,21 @@
 .capture-scene span{position:absolute;right:5px;bottom:5px;color:white;background:#13342ee8;padding:.1rem .38rem;border-radius:4px;font-size:.69rem}
 #detectPanel{align-items:start}#detectPanel .image-input{grid-column:1;grid-row:1}
 #modelMeter{width:100%;accent-color:#267a64}
+.skip-link{position:fixed;top:8px;left:8px;padding:8px 12px;transform:translateY(-180%);z-index:20;background:#fff;color:#153e37}
+.skip-link:focus{transform:none}
+#workspaceDialog{width:min(490px,calc(100% - 24px));color:var(--ink);border:1px solid var(--line);padding:1.15rem;border-radius:12px;background:#fff}
+#workspaceDialog::backdrop{background:#102824a8}
+#workspaceActivity{padding-left:1.2rem;max-height:40vh;overflow:auto}
+#workspaceActivity small{display:block;color:var(--weak)}
+#cameraPanel{margin-top:1.25rem}
+.camera-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:.5rem 1rem}
+#cameraVideo,#cameraOverlay{display:block;width:min(100%,740px);max-height:65vh;object-fit:contain;background:#172b26;border-radius:6px}
+#cameraVideo:has(+canvas:not([hidden])){display:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #18745a;outline-offset:3px}
 @media(max-width:710px){.capture-scene{width:100px}.capture-scene img{height:95px}.capture-scene span{display:none}.capture-head{gap:.7rem}#detectPanel .image-input{grid-column:auto;grid-row:1}}
+
+#galleryDialog{width:min(720px,94vw);max-height:85vh;color:var(--ink,#193631);background:#fafbf7;border:1px solid #bdd1c8;border-radius:14px;padding:clamp(15px,3vw,28px)}
+#galleryDialog::backdrop{background:#102824a8}.public-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.public-grid a{display:grid;gap:.4rem}.public-grid img{width:100%;height:155px;object-fit:contain;background:#e5ede8;border-radius:6px}
+
+.capture-links,.photo-pickers{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem}.capture-links a{color:#185849;font-weight:650}.photo-pickers{margin:1rem 0}.pick-source{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:115px;min-height:46px;padding:8px 18px;margin:0;overflow:hidden;border:1px solid #829f92;background:#eaf1e9;border-radius:8px;color:#1c4e40;cursor:pointer;font-weight:650}.pick-source input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.pick-source:focus-within{outline:3px solid #18745a;outline-offset:3px}
+#darkReview{border-top:1px solid #d4ded5;margin:1rem 0;padding:12px 0}#darkCanvas{width:100%;height:auto}

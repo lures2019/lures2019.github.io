@@ -1,0 +1,15 @@
+Mine Console / five-class RF-DETR-S reference detector
+
+Base model and detection architecture: RF-DETR Small, Roboflow and RF-DETR
+contributors. Backbone: DINOv2, Meta AI and contributors.
+See the accompanying Apache License 2.0 in ../model/LICENSE-RF-DETR.txt.
+Upstream sources: https://github.com/roboflow/rf-detr and
+https://github.com/facebookresearch/dinov2.
+Model licensing: https://roboflow.com/model-licenses/rf-detr.
+
+Project modifications: five-class fine-tuning of the original RF-DETR-S
+architecture, A0 training recipe, internal seed 17, frozen operating point
+0.47, and fixed 640-pixel browser inference graph (ONNX opset 17).
+See manifest.json for graph identity, output definitions and chunk hashes.
+This model differs from the separately supplied L/Aboth detector.
+Upstream authors have not endorsed this release.

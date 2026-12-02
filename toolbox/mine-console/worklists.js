@@ -57,5 +57,5 @@ export function periodReport(rows, mode, {from,to,scope}, now=new Date()){
     timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,from,to,scope,scopeLabel:scopes[scope],statusAsOf:today,
     denominator:{workspaceImages:total.length,periodImages:period.length,selectedImages:included.length},
     classOrder:names,stats:stats(included),cases:included,
-    interpretation:"单位为本设备去重图像。状态和超期按生成时的台账快照统计，不能据此重建历史日期的状态。"};
+    interpretation:"单位为所选台账中的去重图像。状态和超期按生成时的台账快照统计，不能据此重建历史日期的状态。"};
 }

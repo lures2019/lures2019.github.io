@@ -84,13 +84,13 @@ class Analytics {
     for (const id of ["anTrend","anClasses","anStates"]) this.observer.observe($(id));
   }
   reset() { this.offset=0; this.selected=null; this.limit=PAGE; this.draw(); }
-  update(rows, mode, open) {
-    if(this.mode!==mode) {
+  update(rows, mode, open, scope) {
+    if(this.mode!==mode||this.scope!==scope) {
       this.offset=0; this.selected=null; this.limit=PAGE;
       $("anFrom").value=""; $("anTo").value=""; $("anUnit").value="day";
     }
-    this.rows=rows; this.mode=mode; this.open=open;
-    $("analysisLedger").textContent=(mode==="demo"?"演练台账":"实测台账")+" · 本设备";
+    this.rows=rows; this.mode=mode; this.open=open; this.scope=scope;
+    $("analysisLedger").textContent=scope;
     this.draw();
   }
   select(type, key, label) {
@@ -130,7 +130,7 @@ class Analytics {
       $("anWindow").textContent="";$("anOlder").disabled=true;$("anNewer").disabled=true;this.drill();return;
     }
     const {stats:s,denominator:d}=this.report;
-    $("anScope").textContent=(this.mode==="demo"?"演练":"实测")+" · 本设备登记日含首尾 · 期间 "+s.total+" / 全台账 "+d.workspaceImages+" 张图片";
+    $("anScope").textContent=this.scope+" · 按登记日期统计 · 期间 "+s.total+" / 全台账 "+d.workspaceImages+" 张图片";
     const fields=[["登记图片",s.total,"张"],["候选框",s.boxes,"个"],["待处理",s.open,"张"],["整改已闭环",s.rectificationClosed,"张"]];
     $("anKpis").replaceChildren(...fields.map(([k,v,u])=>{
       const part=node("div");part.append(node("span",k),node("strong",v.toLocaleString("zh-CN")),node("small",u));return part;
@@ -175,7 +175,7 @@ class Analytics {
         itemStyle:{borderWidth:1,borderColor:"#fff"},data:pie}]},p=>pickStatus(p.data.key));
   }
 }
-export function renderAnalytics(rows,mode,openCase) {
+export function renderAnalytics(rows,mode,openCase,scope="本机台账") {
   panel ||= new Analytics();
-  panel.update(rows,mode,openCase);
+  panel.update(rows,mode,openCase,scope);
 }

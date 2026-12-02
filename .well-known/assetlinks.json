@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.lures2019.mineconsole",
+      "sha256_cert_fingerprints": [
+        "A1:CD:17:0C:18:FA:19:31:7B:14:11:52:ED:E0:82:F7:1C:81:2B:92:1E:3A:82:42:D9:CA:11:B5:D0:B3:DC:AF"
+      ]
+    }
+  }
+]

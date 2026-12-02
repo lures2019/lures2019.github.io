@@ -4,6 +4,8 @@ import hashlib
 import json
 import os
 import tempfile
+import time
+import shutil
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -11,7 +13,7 @@ from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parent
-PUBLIC_MODEL_URL = "https://lures2019.github.io/toolbox/mine-console/model/"
+PUBLIC_BASE = "https://lures2019.github.io/toolbox/mine-console/"
 GRAPH_SHA = "9ecff721e93f93c683124400c09b0ef289dbd1ab1db0eb94d61dc788c857a754"
 CHECKPOINT_SHA = "9db9e9268e82a3c39842bcdf8987d5955a53bd01e51503ec70a34ff1bac21093"
 EXPECTED_SIZES = (41943040, 41943040, 32135315)
@@ -27,14 +29,20 @@ def file_hash(path, aggregate=None):
     return digest.hexdigest()
 
 
-def fetch_model():
-    model_dir = ROOT / "model"
+def fetch_model(folder="model"):
+    graph, checkpoint, sizes = {
+        "model": (GRAPH_SHA, CHECKPOINT_SHA, EXPECTED_SIZES),
+        "model-a": ("8463283147cb7a427421a466d87faf66a0953f475f2178d8f0bc7b3c38a781bd",
+                    "4db34550c2436f7343bef6a6fce4672556b422980c4262addb1a2da4a41447cd",
+                    (41943040, 41943040, 31408124)),
+    }[folder]
+    model_dir = ROOT / folder
     manifest = json.loads((model_dir / "manifest.json").read_text(encoding="utf-8"))
     parts = manifest["parts"]
-    if (manifest.get("sha256") != GRAPH_SHA or manifest.get("checkpoint_sha256") != CHECKPOINT_SHA
-            or manifest.get("bytes") != sum(EXPECTED_SIZES) or len(parts) != len(EXPECTED_SIZES)):
+    if (manifest.get("sha256") != graph or manifest.get("checkpoint_sha256") != checkpoint
+            or manifest.get("bytes") != sum(sizes) or len(parts) != len(sizes)):
         raise ValueError("Model manifest does not match this release")
-    for index, (part, size) in enumerate(zip(parts, EXPECTED_SIZES), 1):
+    for index, (part, size) in enumerate(zip(parts, sizes), 1):
         name = f"drivecue-{index}.bin"
         if part.get("file") != name or part.get("bytes") != size:
             raise ValueError("Unexpected fragment identity")
@@ -42,7 +50,7 @@ def fetch_model():
         if target.is_file() and target.stat().st_size == size and file_hash(target) == part["sha256"]:
             print(f"Verified existing fragment {index}/{len(parts)}", flush=True)
             continue
-        request = Request(PUBLIC_MODEL_URL + name, headers={"User-Agent": "Mine-Console-Offline/1"})
+        request = Request(PUBLIC_BASE + folder + "/" + name, headers={"User-Agent": "Mine-Console-Offline/1"})
         with tempfile.TemporaryDirectory(dir=model_dir) as scratch:
             tmp = Path(scratch) / name
             print(f"Downloading and verifying {name} ({size:,} bytes) ...", flush=True)
@@ -62,9 +70,9 @@ def fetch_model():
     whole = hashlib.sha256()
     for index in range(1, len(parts) + 1):
         file_hash(model_dir / f"drivecue-{index}.bin", whole)
-    if whole.hexdigest() != GRAPH_SHA:
+    if whole.hexdigest() != graph:
         raise ValueError("Assembled model does not match the registered export")
-    print(f"All {sum(EXPECTED_SIZES):,} bytes verified. ONNX SHA-256: {GRAPH_SHA}", flush=True)
+    print(f"All {sum(sizes):,} bytes verified. ONNX SHA-256: {graph}", flush=True)
 
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs":"text/javascript", ".js":"text/javascript",
@@ -74,19 +82,79 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
         return None
 
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if path.startswith("/local-model/") or path == "/api/camera-frame":
+            if self.headers.get("Host", "").partition(":")[0].lower() not in {"localhost", "127.0.0.1"}:
+                self.send_error(403)
+                return
+        if path.startswith("/local-model/yolo11n/"):
+            name = path.removeprefix("/local-model/yolo11n/")
+            if self.headers.get("Sec-Fetch-Site") != "same-origin":
+                self.send_error(403)
+                return
+            if name not in {"model.json", "yolo11n.onnx"}:
+                self.send_error(404)
+                return
+            try:
+                file = (self.server.local_yolo / name).open("rb")
+            except OSError:
+                self.send_error(404, "Local model has not been installed")
+                return
+            with file:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json" if name.endswith(".json") else "application/octet-stream")
+                self.send_header("Content-Length", str(os.fstat(file.fileno()).st_size))
+                self.send_header("Cache-Control", "private, no-store")
+                self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+                self.end_headers()
+                shutil.copyfileobj(file, self.wfile)
+            return
+        if self.path.split("?", 1)[0] != "/api/camera-frame":
+            return super().do_GET()
+        if self.headers.get("Sec-Fetch-Site") != "same-origin":
+            self.send_error(403)
+            return
+        feed = self.server.camera_jpeg
+        try:
+            if not feed or time.time() - feed.stat().st_mtime > 5:
+                raise OSError("Camera frame is stale")
+            with feed.open("rb") as source:
+                frame = source.read(1024 * 1024 + 1)
+            if not frame.startswith(b"\xff\xd8") or not frame.endswith(b"\xff\xd9") or len(frame) > 1024 * 1024:
+                raise OSError("Invalid camera frame")
+        except OSError:
+            self.send_error(503, "Camera frame not available")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "image/jpeg")
+        self.send_header("Content-Length", str(len(frame)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.end_headers()
+        self.wfile.write(frame)
+
 if __name__ == "__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--port", default=18765, type=int)
+    parser.add_argument("--camera-jpeg", type=Path, help="Loopback-only JPEG from your monitor's frame bridge.")
+    parser.add_argument("--local-yolo", type=Path, default=ROOT.parent / "private_kit/yolo11n_A0_seed17",
+                        help="Folder with your authorized model.json and yolo11n.onnx")
     parser.add_argument("--fetch-model", action="store_true", help="Verify/download the official ONNX fragments before serving")
     parser.add_argument("--fetch-only", action="store_true", help="Verify/download the model, then exit")
+    parser.add_argument("--include-baseline",action="store_true",help="Also prepare the second public RF model for offline use")
     args=parser.parse_args()
     if args.fetch_model or args.fetch_only:
         try:
             fetch_model()
+            if args.include_baseline:
+                fetch_model("model-a")
         except (OSError, ValueError, KeyError, TypeError) as error:
             parser.exit(1, f"Model preparation failed: {error}\n")
     if args.fetch_only:
         parser.exit()
     with ThreadingHTTPServer(("127.0.0.1",args.port),partial(Handler,directory=str(ROOT))) as server:
+        server.camera_jpeg=args.camera_jpeg.resolve() if args.camera_jpeg else None
+        server.local_yolo=args.local_yolo.resolve()
         print(f"http://127.0.0.1:{args.port}/", flush=True)
         server.serve_forever()

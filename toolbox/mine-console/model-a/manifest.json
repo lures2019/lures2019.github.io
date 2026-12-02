@@ -1,0 +1,40 @@
+{
+  "schema": "drivecue-onnx-1",
+  "name": "RF-DETR-S A / A0 · seed 17",
+  "size": 640,
+  "classes": [
+    "cigarette",
+    "device_low",
+    "device_head",
+    "earphone",
+    "yawn"
+  ],
+  "checkpoint_sha256": "4db34550c2436f7343bef6a6fce4672556b422980c4262addb1a2da4a41447cd",
+  "sha256": "8463283147cb7a427421a466d87faf66a0953f475f2178d8f0bc7b3c38a781bd",
+  "threshold": 0.47,
+  "bytes": 115294204,
+  "input": "rgb",
+  "outputs": [
+    "boxes",
+    "scores",
+    "labels"
+  ],
+  "opset": 17,
+  "parts": [
+    {
+      "file": "drivecue-1.bin",
+      "bytes": 41943040,
+      "sha256": "63999bdd26f109d8d561a6491a8ed11dd1b09af25cfca72893495e182fc01559"
+    },
+    {
+      "file": "drivecue-2.bin",
+      "bytes": 41943040,
+      "sha256": "c8a700bfad34fe14a115c1cf821a49fc8d98311efdee732eded65dd9ec5b30fa"
+    },
+    {
+      "file": "drivecue-3.bin",
+      "bytes": 31408124,
+      "sha256": "a80d243c3a70af819634fee09b057b4d2abf52bf12bce287756f0c3933ea920d"
+    }
+  ]
+}

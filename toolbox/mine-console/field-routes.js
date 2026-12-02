@@ -1,4 +1,5 @@
 import {fieldRoutes,factorChecks} from "./field-routes-data.js";
+import {fieldLabels} from "./paths.js";
 
 const pageSize=6;
 function element(tag,text,cls){
@@ -13,7 +14,6 @@ function labelled(text,input){
   return label;
 }
 const normalize=text=>text.normalize("NFKC").toLocaleLowerCase().trim();
-const fullName=(id,profile)=>id+" "+profile.nodes[id];
 
 export function renderFieldRoutes(profile,branch,catalog){
   const panel=element("section",undefined,"fr-panel");
@@ -22,18 +22,18 @@ export function renderFieldRoutes(profile,branch,catalog){
   const scope=fieldRoutes.filter(([,nodes])=>branch==="ALL"||nodes.at(-1)===branch);
   const indexed=scope.map(([id,nodes,scenarioId])=>{
     const s=byId.get(scenarioId);
-    const search=normalize([id,...nodes.map(node=>fullName(node,profile)),s.stage,s.title,s.evidence,s.action,...s.clues].join(" "));
+    const search=normalize([id,...nodes.map(node=>node+" "+profile.nodes[node]+" "+fieldLabels[node]),s.stage,s.title,s.evidence,s.action,...s.clues].join(" "));
     return {id,nodes,s,search};
   });
   const title=element("h3","现场排查路径");
-  const intro=element("p","从现场现象找可能的上游因素，展开路径查看取证顺序。每条路径均需当班材料支持。");
+  const intro=element("p","同一情况可能有几种查法。选一条，看看要调哪份记录、找谁核实。");
   const controls=element("div",undefined,"fr-filters");
   const query=element("input"),branchChoice=element("select"),stageChoice=element("select");
   query.type="search";query.maxLength=100;query.placeholder="输入因素、作业情境或路径编号";
   query.autocomplete="off";
   branchChoice.append(new Option("全部行为",""));
   for(const code of Object.keys(profile.nodes).filter(code=>code.startsWith("A"))){
-    branchChoice.append(new Option(code+" · "+profile.nodes[code],code));
+    branchChoice.append(new Option(fieldLabels[code],code));
   }
   if(branch!=="ALL"){branchChoice.value=branch;branchChoice.disabled=true}
   const configureStages=()=>{
@@ -62,18 +62,18 @@ export function renderFieldRoutes(profile,branch,catalog){
       const card=element("details",undefined,"fr-route"),summary=element("summary");
       card.dataset.fieldRoute=id;
       const head=element("span",undefined,"fr-card-head");
-      head.append(element("small",s.stage+" · "+id),element("strong",s.title));
+      head.append(element("small",s.stage),element("strong",s.title));
       const path=element("span",undefined,"fr-flow");
       for(const [i,code] of nodes.entries()){
         if(i)path.append(element("span","→","fr-arrow"));
-        path.append(element("span",fullName(code,profile),"fr-factor"));
+        path.append(element("span",fieldLabels[code],"fr-factor"));
       }
       summary.append(head,path);
       const body=element("div",undefined,"fr-body"),list=element("ol");
       for(const code of nodes)list.append(element("li",factorChecks[code]));
       const material=element("p");material.append(element("b","先看现场　"),document.createTextNode(s.evidence));
       const act=element("p");act.append(element("b","下一步　"),document.createTextNode(s.action));
-      body.append(material,element("h4","逐段核实"),list,act);
+      body.append(material,element("h4","逐段核实"),list,act,element("small","路径编号 "+id));
       card.append(summary,body);results.append(card);
     }
     pages.hidden=selected.length<=pageSize;

@@ -1,8 +1,7 @@
 // Fixed-shape CPU/WASM inference. The model and images never leave this device.
 const CLASS_KEYS = ["cigarette", "device_low", "device_head", "earphone", "yawn"];
-// Freeze the verified deployment artifact; a replacement model needs a reviewed version update.
-const REGISTERED_GRAPH = "9ecff721e93f93c683124400c09b0ef289dbd1ab1db0eb94d61dc788c857a754";
-const REGISTERED_CHECKPOINT = "9db9e9268e82a3c39842bcdf8987d5955a53bd01e51503ec70a34ff1bac21093";
+import {detectorCatalog} from "./default-model.js";
+import {IMAGE_LIMITS} from "./image-input.js";
 let active = null;
 let runtime = null;
 let busy = false;
@@ -25,10 +24,11 @@ async function loadLocal(manifestFile, onnxFile) {
   try {
     if (manifestFile.size > 65536) throw new Error("模型说明文件过大。");
     const meta = JSON.parse(await manifestFile.text());
-    if (meta.schema !== "drivecue-onnx-1" || meta.name !== "RF-DETR-S L / Aboth · seed 17" ||
-        meta.checkpoint_sha256 !== REGISTERED_CHECKPOINT || meta.size !== 640 ||
-        meta.threshold !== .21 || JSON.stringify(meta.classes) !== JSON.stringify(CLASS_KEYS) ||
-        meta.sha256 !== REGISTERED_GRAPH || meta.bytes !== onnxFile.size ||
+    const entry=detectorCatalog.find(option=>option.sha256 && option.sha256===meta.sha256);
+    if (!entry || meta.schema !== entry.schema || meta.name !== entry.name ||
+        meta.checkpoint_sha256 !== entry.checkpoint || meta.size !== 640 ||
+        meta.threshold !== entry.threshold || JSON.stringify(meta.classes) !== JSON.stringify(CLASS_KEYS) ||
+        meta.bytes !== entry.bytes || meta.bytes !== onnxFile.size ||
         onnxFile.size < 1024 || onnxFile.size > 250 * 1024 * 1024) {
       throw new Error("模型说明、类别、工作阈值或文件大小与试点协议不符。");
     }
@@ -104,7 +104,7 @@ async function detectLocal(bitmap) {
   if (!active) throw new Error("请先等默认模型准备完成。");
   if (busy) throw new Error("请等待当前识别或模型载入完成。");
   const w=bitmap.width, h=bitmap.height;
-  if (!(w>0 && h>0 && w*h<=16000000 && w<=16384 && h<=16384)) throw new Error("图片过大或无效，请选择不超过1600万像素的画面。");
+  if (!(w>0 && h>0 && w*h<=IMAGE_LIMITS.workPixels && Math.max(w,h)<=IMAGE_LIMITS.workSide)) throw new Error("推理画面无效，请通过图像入口重新选择以完成等比预缩。");
   busy = true;
   let input, result;
   try {

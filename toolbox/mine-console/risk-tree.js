@@ -1,6 +1,7 @@
 // Each edge comes from a complete source chain. A shared factor is never used
 // to splice the upstream part of one chain onto a different downstream chain.
-const layers = {O:"组织", S:"监督", P:"前提", A:"行为"};
+import {fieldLabels} from "./paths.js";
+const layers = {O:"管理安排", S:"班组监督", P:"人车与环境", A:"驾驶行为"};
 const element = (tag, cls, text) => {
   const item=document.createElement(tag);
   if(cls)item.className=cls;
@@ -32,7 +33,7 @@ function reverseTree(id, entries){
   return root;
 }
 
-const chainId=number=>String(number).padStart(2,"0");
+
 function action(text,fn,css){
   const b=element("button",css,text);
   b.type="button";b.addEventListener("click",fn);
@@ -41,12 +42,7 @@ function action(text,fn,css){
 function pathCard(entry){
   const card=element("div","rt-path path");
   card.dataset.chain=entry.number;
-  card.append(element("span","rt-path-label","表6 · 路径 "+chainId(entry.number)),
-    element("strong","rt-path-name",entry.theme),
-    element("p","rt-forward",entry.path.join(" → ")));
-  const weight=element("small","rt-weight","瓶颈强度 "+entry.strength.toFixed(4));
-  weight.title="路径中所有相邻边的最低综合影响值";
-  card.append(weight);
+  card.append(element("strong","rt-path-name",entry.title),element("p","rt-forward",entry.action));
   return card;
 }
 
@@ -76,11 +72,11 @@ export function renderRiskTree(profile,branch,follow){
   frame.setAttribute("aria-label","从行为逐层回溯的核查树");
   const head=element("div","rt-heading");
   const heading=element("div");
-  const guide="从行为向上游展开核查。末端卡片按原始影响方向列出完整路径。";
-  heading.append(element("h3",null,"上游核查树"),element("p","rt-guidance",guide+"瓶颈强度取路径内最弱相邻边的综合影响值。"));
+  const guide="从这次看到的行为开始，逐项核对车辆、班组和调度记录。";
+  heading.append(element("h3",null,"沿线索查原因"),element("p","rt-guidance",guide));
   head.append(heading);frame.append(head);
   if(!chosen.length){
-    frame.append(element("p","rt-empty","返修稿表6没有以此分支为终点的代表链。该分支仍可人工核查。"));
+    frame.append(element("p","rt-empty","先查当时路段规则、车速和调度指令。可按车距、让行、停驶或路口查详细步骤。"));
     return frame;
   }
   const tools=element("div","rt-tools"),tree=element("div","rt-tree");
@@ -94,17 +90,17 @@ export function renderRiskTree(profile,branch,follow){
     summary.append(element("span","rt-chevron"));
     summary.firstChild.setAttribute("aria-hidden","true");
     const text=element("span","rt-node-text");
-    const label=layers[id[0]]+" · "+id;
-    text.append(element("small","rt-code",label),element("strong",null,profile.nodes[id]));
+    const label=layers[id[0]];
+    text.append(element("small","rt-code",label),element("strong",null,fieldLabels[id]));
     summary.append(text);det.append(summary);
     const body=element("div","rt-body");
     const others=(uses.get(id)||[]).filter(c=>c.path.at(-1)!==branch);
     if(others.length){
       const refs=element("div","rt-refs");
-      refs.append(element("span",null,"同一因素也见于"));
+      refs.append(element("span",null,"同一事项还可用于"));
       for(const other of others){
         const dest=other.path.at(-1);
-        refs.append(action(dest+" · 路径 "+chainId(other.number),
+        refs.append(action(dest+" · "+other.title,
             ()=>follow(dest,id,other.number),"rt-reference"));
       }
       body.append(refs);
@@ -131,17 +127,17 @@ function reverseCount(entries){return new Set(entries.map(c=>c.path.at(-2))).siz
 
 export function factorIndex(profile,follow){
   const section=element("details","rt-factor-index"),summary=element("summary");
-  summary.textContent="查看研究因素索引（"+Object.keys(profile.nodes).length+" 项）";
-  section.append(summary,element("p",null,"按论文中的层别查阅。只有实际出现在表6代表链中的因素才链接到对应路径。"));
+  summary.textContent="查看全部核查事项（"+Object.keys(profile.nodes).length+" 项）";
+  section.append(summary,element("p",null,"按管理、监督、作业条件和行为查找。也可在现场排查路径中用事项名称搜索。"));
   const {uses}=indexPaths(profile);
   for(const [prefix,layer] of Object.entries(layers)){
     const group=element("div","rt-factor-group");group.append(element("h3",null,layer));
     for(const [id,label] of Object.entries(profile.nodes).filter(([id])=>id.startsWith(prefix))){
       const row=element("div","rt-factor-row");row.dataset.indexFactor=id;
-      row.append(element("strong",null,id+" · "+label));const refs=element("div","rt-factor-links");
+      row.append(element("strong",null,fieldLabels[id]));const refs=element("div","rt-factor-links");
       const matches=uses.get(id)||[];
-      if(!matches.length)refs.append(element("small",null,"未列入表6代表链"));
-      for(const item of matches)refs.append(action(item.path.at(-1)+" · 路径 "+chainId(item.number),()=>follow(item.path.at(-1),id,item.number),"rt-reference"));
+      if(!matches.length)refs.append(element("small",null,"可按事项名称检索现场路径"));
+      for(const item of matches)refs.append(action(item.path.at(-1)+" · "+item.title,()=>follow(item.path.at(-1),id,item.number),"rt-reference"));
       row.append(refs);group.append(row);
     }
     section.append(group);
@@ -153,7 +149,7 @@ const asText=value=>Array.isArray(value)?value.join("；"):String(value??"");
 export function renderCatalog(items){
   const section=element("section","rt-catalog");
   const header=element("div","rt-heading"),caption=element("div");
-  caption.append(element("h3",null,"现场作业情境"),element("p",null,"按作业环节展开取证与处置建议。此清单与论文代表链分别登记，可随矿区规程补充。"));
+  caption.append(element("h3",null,"现场作业情境"),element("p",null,"选择作业环节，查看需要什么记录、下一步找谁核实。"));
   header.append(caption);section.append(header);
   const stages=new Map();
   for(const item of items){
@@ -168,8 +164,8 @@ export function renderCatalog(items){
     occurrence.dataset.scenario=item.id;
     summary.textContent=item.title;
     const dl=element("dl");
-    for(const [term,body] of [["视觉覆盖",item.clues.length?"仅提供候选线索："+item.clues.join("、"):"需要现场或外部记录；当前模型无对应检测类别。"],
-       ["核查证据",asText(item.evidence)],["管理措施",asText(item.action)]]){
+    for(const [term,body] of [["图像能看什么",item.clues.length?"可能看见："+item.clues.join("、"):"请查现场或车辆记录。现有图像检测无法判断这一项。"],
+       ["先看什么",asText(item.evidence)],["接着怎么做",asText(item.action)]]){
       dl.append(element("dt",null,term),element("dd",null,body));
     }
     occurrence.append(summary,dl);list.append(occurrence);
