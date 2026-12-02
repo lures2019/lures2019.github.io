@@ -48,6 +48,9 @@ jobs:
         timeout-minutes: 2
         run: |
           python -u edge/prepare_model.py "$RUNNER_TEMP/model" --source-dir "$GITHUB_WORKSPACE/qa-public-model/toolbox/mine-console/model"
+      - name: Verify headless CPU, offline archive, SIGTERM and SIGKILL without a backend
+        timeout-minutes: 4
+        run: env -u MINE_WORKER_TEST_URL timeout --signal=TERM --kill-after=8 175 python -u -X faulthandler edge/acceptance.py --kit "$RUNNER_TEMP/model"
       - name: Start isolated Worker and check its health
         timeout-minutes: 2
         run: |
@@ -55,29 +58,23 @@ jobs:
           export MINE_EDGE_TEST_PASSWORD="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
           echo "::add-mask::$MINE_EDGE_TEST_PASSWORD"
           echo "MINE_EDGE_TEST_PASSWORD=$MINE_EDGE_TEST_PASSWORD" >>"$GITHUB_ENV"
-          python - <<'PY'
-          import hashlib,json,os,secrets,pathlib
-          salt=secrets.token_hex(16)
-          digest=hashlib.pbkdf2_hmac("sha256",os.environ["MINE_EDGE_TEST_PASSWORD"].encode(),salt.encode(),100000).hex()
-          accounts={"driver":{"role":"driver","salt":salt,"digest":digest}}
-          dest=pathlib.Path(os.environ["RUNNER_TEMP"])/"edge.env"
-          dest.write_text("WORKSPACE_ACCOUNTS='"+json.dumps(accounts)+"'\n")
-          PY
-          setsid "$RUNNER_TEMP/edge-tools/node_modules/.bin/wrangler" dev --local --ip 127.0.0.1 --port 18172 --persist-to "$RUNNER_TEMP/edge-db" --env-file "$RUNNER_TEMP/edge.env" --config wrangler.toml </dev/null >"$RUNNER_TEMP/workerd.log" 2>&1 &
+          setsid node edge/ci_worker.cjs "$RUNNER_TEMP/edge-tools/node_modules" </dev/null >"$RUNNER_TEMP/workerd.log" 2>&1 &
           worker_pid=$!; echo "$worker_pid" >"$RUNNER_TEMP/mine-edge-worker.pid"
           echo "Checking local service health"
-          for i in {1..50}; do
+          for i in {1..18}; do
             if curl --max-time 2 -fsS "$MINE_WORKER_TEST_URL/api/health" >/dev/null 2>&1; then break; fi
             if ! kill -0 "$worker_pid" 2>/dev/null; then tail -30 "$RUNNER_TEMP/workerd.log"; exit 1; fi
+            if (( i % 5 == 0 )); then tail -8 "$RUNNER_TEMP/workerd.log"; fi
             sleep 1
           done
           curl --max-time 5 -fsS "$MINE_WORKER_TEST_URL/api/health" || { tail -30 "$RUNNER_TEMP/workerd.log"; exit 1; }
-      - name: Exercise CPU inference, capture, upload and process recovery
-        timeout-minutes: 4
-        run: timeout --signal=TERM --kill-after=8 175 python -u -X faulthandler edge/acceptance.py --kit "$RUNNER_TEMP/model"
+      - name: Verify authenticated upload, receipt replay and private archive in workerd
+        timeout-minutes: 3
+        run: timeout --signal=TERM --kill-after=8 125 python -u -X faulthandler edge/acceptance.py --upload-only --kit "$RUNNER_TEMP/model"
       - name: Stop the isolated Worker process group
         if: always()
         run: |
+          if [ -f "$RUNNER_TEMP/workerd.log" ]; then tail -25 "$RUNNER_TEMP/workerd.log"; fi
           python -u - <<'PY'
           import os,signal,time,pathlib
           pidfile=pathlib.Path(os.environ["RUNNER_TEMP"])/"mine-edge-worker.pid"

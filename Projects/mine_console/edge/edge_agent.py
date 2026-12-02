@@ -130,8 +130,9 @@ def reader(kind,source,out,stop):
         # Some vendor/FFmpeg error strings echo the complete authenticated RTSP URL.
         with open(os.devnull,"wb") as sink:os.dup2(sink.fileno(),2)
     cv2.setNumThreads(1)
+    parent=mp.parent_process()
     def push(value):
-        while not stop.is_set():
+        while not stop.is_set() and (parent is None or parent.is_alive()):
             try:out.put(value,timeout=.1);return
             except queue.Full:
                 try:out.get_nowait()
@@ -146,7 +147,7 @@ def reader(kind,source,out,stop):
         if not cap.isOpened():push(("disconnect",None,None));return
         rawfps=cap.get(cv2.CAP_PROP_FPS);fps=rawfps if math.isfinite(rawfps) and rawfps>0 else 25
         due=0.;first=time.monotonic();index=0
-        while not stop.is_set():
+        while not stop.is_set() and (parent is None or parent.is_alive()):
             ok,f=cap.read()
             if not ok:push(("end" if kind=="file" else "disconnect",None,None));return
             if kind=="file":

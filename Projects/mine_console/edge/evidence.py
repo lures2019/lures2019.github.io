@@ -111,11 +111,12 @@ class Event:
             try:
                 video, w, h = real_time_clip(self.times, self.samples)
                 duration = round((self.times[-1]-self.times[0])*1000)
-                complete = reason == "window" and duration >= 5500
+                coverage_gap = any(b-a>2.2 for a,b in zip(self.times,self.times[1:]))
+                complete = reason == "window" and duration >= 5500 and not coverage_gap
                 m.update(clipStart=stamp(self.times[0]),clipEnd=stamp(self.times[-1]),durationMs=duration,
                          clipState="complete" if complete else "interrupted",clipSha256=sha(video),
                          codec="video/mp4;codecs=avc1",clipWidth=w,clipHeight=h,
-                         clipNote="触发后连续采集完成。" if complete else "已保存可用时段。"+REASONS.get(reason,"采集时段不足。"))
+                         clipNote="触发后连续采集完成。" if complete else "已保存可用时段。"+("采集中途出现长时间缺帧。" if coverage_gap else REASONS.get(reason,"采集时段不足。")))
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 logging.warning("Event %s encoder failed (%s)", self.id,type(exc).__name__)
                 m["clipNote"] = "录像编码失败，现场抓拍已保留。"

@@ -64,6 +64,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kit",type=Path,help="Approved drivecue-l.onnx + model.json")
     parser.add_argument("--child-config",type=Path,help=argparse.SUPPRESS)
+    parser.add_argument("--upload-only",action="store_true",help="Test the local Worker after independent CPU/lifecycle acceptance")
     args=parser.parse_args()
     if os.environ.get("CI")=="true":
         faulthandler.dump_traceback_later(55,repeat=True)
@@ -73,6 +74,7 @@ def main():
         run(c,detector=Cue(c));return
     if not args.kit:parser.error("--kit is required")
     api=os.environ.get("MINE_WORKER_TEST_URL")
+    if args.upload_only and not api:raise ValueError("An isolated local Worker is required")
     if api and urlsplit(api).hostname not in {"localhost","127.0.0.1"}:raise ValueError("Loopback fixtures only")
     ep=Episodes();assert ep.step([{"classId":0}],1)[0]==[] and ep.step([{"classId":0}],2)[0]==[0]
     assert ep.step([],3)[0]==[] and ep.step([{"classId":0}],4)[0]==[]
@@ -86,13 +88,17 @@ def main():
              "model":str(args.kit/"drivecue-l.onnx"),"manifest":str(args.kit/"model.json"),
              "workspace":api or "http://127.0.0.1:1","account":"driver","password":os.environ.get("MINE_EDGE_TEST_PASSWORD","mine-trial-pass-local")}
         cfgfile=root/"config.json";cfgfile.write_text(json.dumps(cfg),encoding="utf8")
-        print("Loading the verified ONNX graph on CPU",flush=True)
-        c=load_config(cfgfile);detector=Detector(c);live=c["workspace"]
+        c=load_config(cfgfile);live=c["workspace"]
         # Keep uploads unreachable during capture; preserve the destination owner in SQLite to replay after recovery.
         c["workspace"]="http://127.0.0.1:1"
-        real=run(c,limit=5,detector=detector)
-        assert real["inferred"]>=1 and real["frames"]>=2, real
-        print(f"Actual CPU detector completed {real['inferred']} inferences; recording a controlled event",flush=True)
+        detector=None;real={}
+        if not args.upload_only:
+            print("Loading the verified ONNX graph on CPU",flush=True)
+            detector=Detector(c)
+            real=run(c,limit=5,detector=detector)
+            assert real["inferred"]>=1 and real["frames"]>=2, real
+            print(f"Actual CPU detector completed {real['inferred']} inferences",flush=True)
+        print("Recording a controlled camera cue",flush=True)
         # Use a controlled positive cue to force archive paths independently from real model accuracy.
         run(c,detector=Cue(c));dbfile=Path(c["state_dir"])/"evidence.sqlite3"
         with closing(open_db(dbfile)) as db:
@@ -127,9 +133,9 @@ def main():
             from datetime import datetime
             assert on_shift(c,datetime(2026,12,2,2,0,tzinfo=c["_tz"]).timestamp())
             assert not on_shift(c,datetime(2026,12,2,12,0,tzinfo=c["_tz"]).timestamp())
-        process_checks=lifecycle(cfg,root) if os.name=="posix" else {"host":"Windows; POSIX tests run in Linux CI"}
-        print(json.dumps({"provider":detector.session.get_providers(),"realModelFrames":real["inferred"],"process":process_checks,
-               "lastInferenceMs":real["last_inference_ms"],"controlledClipMs":m["durationMs"],"ffprobe":probe,
+        process_checks=lifecycle(cfg,root) if os.name=="posix" and not args.upload_only else {"status":"Separate Linux CPU/lifecycle step"}
+        print(json.dumps({"provider":detector.session.get_providers() if detector else None,"realModelFrames":real.get("inferred"),"process":process_checks,
+               "lastInferenceMs":real.get("last_inference_ms"),"controlledClipMs":m["durationMs"],"ffprobe":probe,
                "controlledFrames":len(m["frames"]),"offlineAndRestart":True,"sameIdRetry":bool(api)},ensure_ascii=True))
 
 
