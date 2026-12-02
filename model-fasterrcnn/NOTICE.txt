@@ -1,0 +1,3 @@
+Faster R-CNN R50-FPN v2
+TorchVision, BSD 3-Clause, see ../licenses/torchvision-BSD.txt
+Mine Console modifications: five-class fine-tuning, fixed validation operating point, and ONNX export. See manifest.json for the checkpoint and graph identifiers.

@@ -1,0 +1,35 @@
+{
+  "yolov8n_A0_seed17": {
+    "parts": [
+      "checkpoints/yolov8n_A0_seed17/weights-01.bin"
+    ],
+    "sha256": "457d51dad37163818768b598529c698b2482c020c20fed281375217d5808db94"
+  },
+  "yolov10n_A0_seed17": {
+    "parts": [
+      "checkpoints/yolov10n_A0_seed17/weights-01.bin"
+    ],
+    "sha256": "fe5bdac70b3dbefeb8f6cbb1f912c2c4cef1adee212cdaa8922fe698d7d4bcce"
+  },
+  "yolo11n_A0_seed17": {
+    "parts": [
+      "checkpoints/yolo11n_A0_seed17/weights-01.bin"
+    ],
+    "sha256": "f442d9ea7c90afa997cd83d97cb92a8df799f3b78d5611e7d1e16abb455b7f39"
+  },
+  "yolo26n_A0_seed17": {
+    "parts": [
+      "checkpoints/yolo26n_A0_seed17/weights-01.bin"
+    ],
+    "sha256": "68e5e45750fb8749df78aa56970c6d2832c7be5ae3cde02d4f4c7632a5cc4032"
+  },
+  "rtdetr_l_A0_seed17": {
+    "parts": [
+      "checkpoints/rtdetr_l_A0_seed17/weights-01.bin",
+      "checkpoints/rtdetr_l_A0_seed17/weights-02.bin",
+      "checkpoints/rtdetr_l_A0_seed17/weights-03.bin",
+      "checkpoints/rtdetr_l_A0_seed17/weights-04.bin"
+    ],
+    "sha256": "c42d0ba6f4d477816cd419ef99500e52c7f70205763407ef3d4cc3f8819c8adf"
+  }
+}

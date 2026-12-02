@@ -1,0 +1,3 @@
+YOLOv10n
+GNU AGPL-3.0, see ../LICENSE and https://www.ultralytics.com/license
+Mine Console modifications: five-class fine-tuning, fixed validation operating point, and ONNX export. See manifest.json for the checkpoint and graph identifiers.

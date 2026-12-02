@@ -1,0 +1,35 @@
+{
+  "schema": "drivecue-onnx-1",
+  "name": "YOLOv8n / A0 · seed 17",
+  "size": 640,
+  "classes": [
+    "cigarette",
+    "device_low",
+    "device_head",
+    "earphone",
+    "yawn"
+  ],
+  "checkpoint_sha256": "457d51dad37163818768b598529c698b2482c020c20fed281375217d5808db94",
+  "sha256": "5e672e64cdbbc4ce0bb046cf3d0a5f9ac7f890dc9d236eaf48784eb00f49e11c",
+  "threshold": 0.32,
+  "bytes": 12267976,
+  "input": "rgb",
+  "outputs": [
+    "boxes",
+    "scores",
+    "labels"
+  ],
+  "opset": 17,
+  "parts": [
+    {
+      "file": "drivecue-1.bin",
+      "bytes": 8388608,
+      "sha256": "9ffa800f7f6aa26abce6adf92a8995e58ec8752b43bc1110b7e9fb77da4fc820"
+    },
+    {
+      "file": "drivecue-2.bin",
+      "bytes": 3879368,
+      "sha256": "4ee07a6478dd1fb4ad35f6b0b1b9f492cf8f93d60a5772827d660cc8623d397a"
+    }
+  ]
+}
