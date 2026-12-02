@@ -1,4 +1,4 @@
-import {account, managementReport, managementEvents} from "./workspace.js";
+import {account, managementReport, managementEvents, shiftCoverage} from "./workspace.js";
 import {fieldLabels, names} from "./paths.js";
 
 const periods = {day:"日", week:"周", month:"月", quarter:"季", year:"年"};
@@ -46,6 +46,54 @@ function fact(list, label, value) {
   const item = el("div");
   item.append(el("dt",null,label),el("dd",null,value));
   list.append(item);
+}
+const cameraState={connecting:"正在连接",streaming:"采集中",disconnect:"摄像头断流",frozen:"画面冻结",clock_jump:"设备时钟异常",
+  capacity:"本机存储不足",off_shift:"本班结束",stop:"采集已停止",end:"录像结束"};
+function observedTime(ms){
+  const seconds=Math.floor(ms/1000),minutes=Math.floor(seconds/60),hours=Math.floor(minutes/60);
+  return hours?hours+" 小时 "+minutes%60+" 分":minutes?minutes+" 分 "+seconds%60+" 秒":seconds+" 秒";
+}
+function mountShifts(){
+  const panel=section("机位与班次","按北京时间选择起班日期，查看每个机位实际取得的连续检测时长。");
+  panel.id="deviceShifts";
+  const controls=el("form","mg-filters"),label=el("label",null,"起班日期"),day=el("input");
+  day.type="date";day.required=true;label.append(day);
+  const go=el("button",null,"刷新机位");go.type="submit";controls.append(label,go);
+  const status=statusLine(),view=el("div","device-shift-list");
+  panel.append(controls,status,view,el("p","mg-note","长时间断流、冻结或推理中断形成的空档不计入有效监测。此处只显示已上报机位。"));
+  let owner,token=0;
+  function reset(){
+    token++;owner=account();panel.hidden=owner?.role!=="safety";day.value=today();view.replaceChildren();
+    go.disabled=false;status.textContent="";
+  }
+  async function refresh(){
+    if(account()!==owner)reset();
+    if(panel.hidden)return;
+    const ticket=++token;go.disabled=true;status.textContent="正在读取机位记录…";view.replaceChildren();
+    try{
+      const {records,more}=await shiftCoverage(day.value);
+      if(ticket!==token||account()!==owner)return;
+      status.textContent=records.length?(more?"显示前 200 条机位班次。":"共 "+records.length+" 条机位班次。"):"该日期还没有上报记录。";
+      for(const row of records){
+        const card=el("article","device-shift-card"),meta=el("dl","device-shift-facts");
+        const quiet=Date.now()-Date.parse(row.reportedAt)>90000;
+        const state=quiet&&["streaming","connecting"].includes(row.state)?"暂未收到新状态":cameraState[row.state]||"状态待核对";
+        const heading=el("div","device-shift-heading");
+        heading.append(el("h3",null,row.station),el("span","pill",state));card.append(heading);
+        fact(meta,"起班",beijing(row.shiftStart));
+        fact(meta,"有效监测",observedTime(row.observedMs));
+        fact(meta,"断流 / 冻结",row.disconnects+" / "+row.freezes+" 次");
+        fact(meta,"待补传证据",row.pending+" 条");
+        fact(meta,"最后上报",beijing(row.reportedAt));card.append(meta);view.append(card);
+      }
+    }catch(error){
+      if(ticket===token)status.textContent="机位数据暂时无法读取。"+error.message;
+    }finally{if(ticket===token)go.disabled=false;}
+  }
+  controls.addEventListener("submit",event=>{event.preventDefault();refresh();});
+  day.addEventListener("change",()=>refresh());
+  reset();
+  return {panel,reset,refresh};
 }
 function hours(value) {
   return value == null ? "暂无样本" : count(Math.round(value * 100) / 100) + " 小时";
@@ -264,7 +312,8 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
   form.append(periodLabel,dateLabel,update);
   const notice = statusLine();
   const body = el("div","mg-body");
-  container.replaceChildren(form,notice,body);
+  const shifts=mountShifts();
+  container.replaceChildren(shifts.panel,form,notice,body);
   let generation = 0;
   let report = null;
   let owner = null;
@@ -285,6 +334,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
   function reset() {
     generation++;
     owner = account();
+    shifts.reset();
     report = null;
     eventPages.clear();
     selectedPath = null;
@@ -500,5 +550,5 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
   date.addEventListener("change",reload);
   form.addEventListener("submit",event => { event.preventDefault(); reload(); });
   reset();
-  return {refresh:reload,reset};
+  return {refresh(){shifts.refresh();return reload();},reset};
 }

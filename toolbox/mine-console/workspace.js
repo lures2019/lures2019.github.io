@@ -100,6 +100,7 @@ export const evidenceScope=()=>base?cloudScope:base;
 export function saveCameraEvent(form){if(!account())throw Error("工作组登录已失效。");return request("camera-events",{method:"POST",form});}
 export const cameraEvents=(id,before)=>request("cases/"+id+"/evidence"+(before?"?before="+encodeURIComponent(before):""));
 export const recentEvidence=()=>request("camera-events");
+export const shiftCoverage=date=>request("device-coverage?date="+encodeURIComponent(date));
 export const eventReview=id=>request("camera-events/"+encodeURIComponent(id)+"/review");
 export const saveEventReview=(id,patch)=>request("camera-events/"+encodeURIComponent(id)+"/review",{method:"PATCH",data:patch});
 function managementQuery(unit,date,asOf,before){

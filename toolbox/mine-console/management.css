@@ -125,3 +125,11 @@
   .mg-filters button { grid-column: 1 / -1; }
   .mg-section,.mg-ledger { padding: .75rem; }
 }
+.device-shift-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:.65rem}
+.device-shift-card {border:1px solid #bed2de;border-radius:.65rem;margin:0;padding:clamp(.65rem,2vw,1rem);min-width:0;background:#f7fafc}
+.device-shift-heading {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem .65rem}
+.device-shift-heading h3 {margin:0;overflow-wrap:anywhere}
+.device-shift-facts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.3rem),1fr));gap:.55rem .85rem;margin:.7rem 0 0}
+.device-shift-facts div {min-width:0}
+.device-shift-facts dt {color:#476477;font-size:.875rem}
+.device-shift-facts dd {font-size:.96rem;font-weight:600;margin:0;overflow-wrap:anywhere}

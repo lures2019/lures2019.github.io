@@ -347,6 +347,18 @@
 #videoPhotoDialog::backdrop {background:rgb(16 31 44 / .74)}
 #videoPhotoDialog img {display:block;width:auto;height:auto;max-width:100%;max-height:65vh;margin:.8rem auto;object-fit:contain}
 #videoPhotoDialog p {overflow-wrap:anywhere}
+
+#detail .review-step {display:flex;align-items:center;gap:.6rem;font-size:1.1rem;margin:.2rem 0 .7rem;line-height:1.42}
+#detail .review-step span {display:grid;place-items:center;flex:none;width:1.65em;height:1.65em;border-radius:50%;background:#e3eef4;color:#164e65;font-size:.85em}
+#detail .review-outcomes {display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.45rem}
+#detail .review-outcomes button {min-height:44px;max-width:100%;white-space:normal}
+#detail .review-outcomes button[aria-pressed="true"] {background:#12617b;border-color:#12617b;color:#fff}
+#detail .review-original {margin-block:.35rem}
+#detail .review-original summary,#detail .case-tools > summary {cursor:pointer;min-height:44px;align-content:center;font-weight:650}
+#detail .case-decision .statusmsg:not(:empty) {background:#e9f3ee;color:#23554a;border-radius:.4rem;padding:.55rem .7rem;overflow-wrap:anywhere}
+#driverScopes {gap:.35rem;margin:.1rem 0 .65rem;flex-wrap:wrap}
+#driverScopes button {min-height:44px;white-space:normal}
+#driverScopes button[aria-pressed="true"] {color:#fff;background:#12617b;border-color:#12617b}
 @container (min-width:38.01rem) {
   #videoPanel[data-source="empty"] .replay-layout {background:#f5f8fa;align-items:center;border:1px solid #d9e3e8;border-radius:9px;padding:.7rem 1rem;grid-template-columns:minmax(12rem,.85fr) minmax(16rem,1.15fr)}
   #videoPanel[data-source="empty"] .replay-settings {background:transparent;border:0;padding:0}

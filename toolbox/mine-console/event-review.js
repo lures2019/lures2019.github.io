@@ -187,7 +187,12 @@ export async function openEventReview(id,{onCase,onSave}={}){
       item.addEventListener("error",()=>{if(current()&&ticket===mediaTicket)mediaState.textContent="浏览器未能解码原件，可重试或从工单导出查看。";});
       item.src=mediaURL;
       media.replaceChildren(item,button("收起原件",releaseMedia));
-      mediaState.textContent=kind==="clip"?"录像开始于 "+stamp(info.clipStart)+" 北京时间":
+      const offset=(Date.parse(info.triggeredAt)-Date.parse(info.clipStart))/1000;
+      if(kind==="clip"&&offset>0){
+        const locate=button("定位触发点",()=>{item.currentTime=Math.min(item.duration,offset);});
+        locate.disabled=true;item.addEventListener("loadedmetadata",()=>{locate.disabled=false;},{once:true});media.append(locate);
+      }
+      mediaState.textContent=kind==="clip"?"录像开始于 "+stamp(info.clipStart)+" 北京时间"+(offset>0?" · 第 "+offset.toFixed(1)+" 秒触发":""):
         frameNames[kind]+" · "+stamp(frame?.at||info.frameAt)+" 北京时间"+(kind==="photo"?" · 模型候选框对应此帧":" · 过程画面");
     }catch(e){if(current()&&ticket===mediaTicket)mediaState.textContent=e.message;}
   }
@@ -199,7 +204,7 @@ export async function openEventReview(id,{onCase,onSave}={}){
       if(frame.kind!=="photo"&&frameNames[frame.kind])actions.append(button("查看"+frameNames[frame.kind],()=>showMedia(frame.kind)));
     }
     if(info.clipBytes)actions.append(button("查看原始短视频",()=>showMedia("clip")));
-    const clip=info.clipState==="interrupted"?"短视频提前结束":info.clipBytes?"已留存短视频":"仅有抓拍";
+    const clip=info.clipState==="interrupted"?"已留存可用时段":info.clipBytes?"已留存短视频":"仅有抓拍";
     source.append(el("p",clip+(info.clipNote?" · "+info.clipNote:"")),actions,mediaState,media);
     const more=details("事件与工单编号");
     more.append(el("p","事件　"+id),el("p","工单　"+info.caseId));
