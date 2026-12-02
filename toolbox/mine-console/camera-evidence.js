@@ -264,6 +264,8 @@ export function evidencePanel(record){
     const actions=make("div",undefined,"proof-actions");
     const media=make("div",undefined,"proof-media");
     card.append(title,stamp,flag,actions,media);
+    const review=make("button","逐项复核本次事件","secondary");
+    review.type="button";review.addEventListener("click",()=>window.dispatchEvent(new CustomEvent("mine-review-event",{detail:event.id})));actions.append(review);
     for(const [kind,label] of [["photo","查看抓拍"],["clip","播放短视频"]]){
       if(kind==="clip"&&!event.clipBytes)continue;
       const action=make("button",label,"secondary");
@@ -323,7 +325,9 @@ export function evidencePanel(record){
       try{
         if(!member)throw Error("请重新登录工作组。");
         const {exportEventFiles,zipEventFiles}=await import("./event-archive.js");
-        const bundle=await exportEventFiles(event,record),zip=await zipEventFiles(bundle);
+        const api=await import("./workspace.js");
+        const [{caseRecord},{review}]=await Promise.all([api.archiveInfo(event.id),api.eventReview(event.id)]);
+        const bundle=await exportEventFiles(event,caseRecord,api.eventMedia,review),zip=await zipEventFiles(bundle);
         if(!card.isConnected||member!==account())return;
         const url=URL.createObjectURL(zip);mediaUrls.add(url);
         download.href=url;download.download=bundle.folder+".zip";download.hidden=false;download.click();

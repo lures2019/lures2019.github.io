@@ -84,7 +84,11 @@ function managementQuery(unit,date,asOf,before){
   const q=new URLSearchParams({unit,date});if(asOf)q.set("asOf",asOf);if(before)q.set("before",before);return q;
 }
 export const managementReport=(unit,date,asOf)=>request("management/report?"+managementQuery(unit,date,asOf));
-export const managementEvents=(unit,date,before,asOf)=>request("management/events?"+managementQuery(unit,date,asOf,before));
+export const managementEvents=(unit,date,before,asOf,routeId)=>{
+  const query=managementQuery(unit,date,asOf,before);
+  if(routeId)query.set("route",routeId);
+  return request("management/events?"+query);
+};
 export const archiveInfo=id=>request("camera-events/"+encodeURIComponent(id)+"/archive");
 export const eventMedia=(id,kind)=>request("camera-events/"+id+"/"+kind,{binary:true});
 export const activity=()=>request("activity");

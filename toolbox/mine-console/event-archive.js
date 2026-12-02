@@ -90,7 +90,7 @@ async function verifiedMedia(read,id,kind,size,sha,mime){
   if(!validHeader||await hashBytes(bytes)!==sha)throw Error("附件格式或 SHA-256 校验失败，请重新获取。");
   return blob;
 }
-export async function exportEventFiles(event,caseRecord,readMedia=eventMedia){
+export async function exportEventFiles(event,caseRecord,readMedia=eventMedia,review=null){
   if(!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(event?.id||"")||!caseRecord||caseRecord.id!==event.caseId||
     !Array.isArray(event.classes)||!event.classes.length||event.classes.some(c=>!Number.isInteger(c)||!names[c])||
     !Number.isInteger(event.offsetMinutes)||Math.abs(event.offsetMinutes)>840||!Object.hasOwn(clipStates,event.clipState)||
@@ -116,6 +116,10 @@ export async function exportEventFiles(event,caseRecord,readMedia=eventMedia){
   }
   await add("采集元数据.json",jsonBlob(event),"工作组事件记录");
   await add("处置快照.json",jsonBlob(caseRecord),"工单修订 "+caseRecord.revision);
+  if(review?.revision>0){
+    if(review.eventId!==event.id||review.caseId!==caseRecord.id)throw Error("事件核查记录不匹配，请重新导出。");
+    await add("逐项核查.json",jsonBlob(review),"事件核查修订 "+review.revision);
+  }
   const timeRows=[["首次命中",event.firstSeenAt],...frames.map(f=>[frameNames[f.kind],f.at]),["触发留证",event.triggeredAt],
     ["录像开始",event.clipStart],["录像结束",event.clipEnd],["工作组接收",event.receivedAt]];
   const sheets=[
@@ -134,6 +138,13 @@ export async function exportEventFiles(event,caseRecord,readMedia=eventMedia){
     {name:"文件核对",widths:[35,25,16,72],rows:[["文件名","内容","字节数","SHA-256"],...manifest.map(m=>[m.name,m.kind,m.bytes,m.sha]),
       ["事件核查.xlsx","本工作簿的哈希见 SHA256SUMS.txt"]]}
   ];
+  if(review?.revision>0){
+    const states={confirmed:"已确认",excluded:"已排除",uncertain:"待补证",pending:"待复核",supported:"有材料支持"};
+    sheets.splice(sheets.length-1,0,{name:"逐项核查历史",widths:[12,20,14,28,20,50,58,25,32],
+      rows:[["事件修订","核查项目","类别","路径编号","结论","现场依据","下一步安排","操作人","UTC 时间"],
+        ...review.history.map(h=>[h.revision,h.kind==="path"?"路径核实":"行为复核",names[h.classId],h.routeId,
+          states[h.status],h.evidence,h.advice,h.actor,h.at])]});
+  }
   await add("事件核查.xlsx",workbook(sheets),"核查工作簿");
   const checksums=manifest.map(m=>m.sha+"  "+m.name+"\n").join("");
   files.push({name:"SHA256SUMS.txt",blob:new Blob([checksums],{type:"text/plain;charset=utf-8"})});

@@ -1,9 +1,10 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261202-r14";
+const CACHE = PREFIX+"20261202-r15";
 const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./camera-evidence.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
 shell.push("./field-ui.css","./mobile-field.css","./field-routes-data.js","./field-routes.js");
 shell.push("./baseline-models.js","./archive-directory.js","./event-archive.js","./vendor/fflate-zip.js","./vendor/LICENSE-fflate.txt");
+shell.push("./management-panel.js","./management.css","./event-review.js","./event-review.css","./management-metrics.js");
 const runtime = ["./vendor/ort.wasm.min.mjs","./vendor/ort-wasm-simd-threaded.mjs","./vendor/ort-wasm-simd-threaded.wasm"];
 function typed(response,url){
  const type=url.endsWith(".mjs")?"text/javascript":url.endsWith(".wasm")?"application/wasm":null;

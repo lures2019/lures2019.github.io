@@ -4,6 +4,7 @@ import {mountCamera} from "./camera.js";
 import {evidencePanel,releaseEvidenceView,sendPending} from "./camera-evidence.js";
 import {fieldRoutes} from "./field-routes-data.js";
 import {renderDashboard} from "./dashboard.js";
+import {mountManagement} from "./management-panel.js";
 import {renderAnalytics} from "./analytics.js";
 import {worklist,periodReport,scopes} from "./worklists.js";
 import {branches,names,fieldLabels,fieldProfile as profile} from "./paths.js";
@@ -11,6 +12,18 @@ import {mountArchiveDirectory} from "./archive-directory.js";
 const $=id=>document.getElementById(id);
 const refreshArchiveDirectory=mountArchiveDirectory();
 const mode="field";
+const management=mountManagement($("mgPanel"),{onLogin:openWorkspace,onEvent:showEvent,onCase:goToCase});
+async function goToCase(caseId){
+ await refresh();
+ const record=rows.find(r=>r.id===caseId);
+ if(record)focusCase(record);else info("当前账户未找到对应工单，请刷新工作组。");
+}
+async function showEvent(id){
+ const {openEventReview}=await import("./event-review.js");
+ await openEventReview(id,{onCase:goToCase,onSave:()=>{if(tab==="analytics")management.refresh();}});
+}
+window.addEventListener("mine-review-event",e=>perform(()=>showEvent(e.detail)));
+when("openManagementReport","click",()=>{displayTab("analytics");$("mgPanel").scrollIntoView({block:"start"});});
 let tab="overview", rows=[], active=null, branch="ALL", model=null, photo=null;
 let inputsLocked=false, noticeTimer, cameraController;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
@@ -42,7 +55,7 @@ async function digest(blob){
  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
 }
 function displayTab(value){if(inputsLocked && value!=="capture"){info("正在处理图片，完成后即可切换。");return}if(value!=="capture")cameraController?.stop();tab=value;for(const s of ["overview","capture","cases","map","analytics","reports"])$(s).hidden=value!==s;
- if(value==="analytics")renderAnalytics(rows,mode,focusCase,modeLabel());
+ if(value==="analytics"){renderAnalytics(rows,mode,focusCase,modeLabel());management.refresh();}
  if(value==="capture" && mode==="field")ensureDefault();
  if(value==="map")renderMap();
  document.querySelectorAll("[data-tab]").forEach(b=>{if(b.dataset.tab===value)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});window.scrollTo(0,0)}
@@ -572,7 +585,7 @@ async function loadActivity(){
    const li=el("li");li.append(btn(event.station+" · "+event.classes.map(i=>names[i]).join("、"),async()=>{
      await refresh();const record=rows.find(r=>r.id===event.caseId);
      if(record){$("workspaceDialog").close();focusCase(record);}
-   },"link"),el("small",date(event.frameAt)+(event.clipBytes?" · 有录像":" · 仅抓拍")));recent.append(li);
+   },"link"),el("small",date(event.frameAt)+(event.clipBytes?" · 有录像":" · 仅抓拍")));li.append(btn("逐项复核",()=>{$("workspaceDialog").close();return showEvent(event.id);},"secondary"));recent.append(li);
  }
  if(!events.length)recent.append(el("li","还没有摄像头自动留证。"));
  const list=$("workspaceActivity");list.replaceChildren();
@@ -593,7 +606,7 @@ async function openWorkspace(){
    catch(e){$("workspaceStatus").textContent=e.message}
  }
 }
-async function workspaceChanged(){refreshArchiveDirectory();
+async function workspaceChanged(){window.dispatchEvent(new Event("mine-workspace-reset"));management.reset();if(tab==="analytics")management.refresh();refreshArchiveDirectory();
  cameraController?.stop();releasePhoto();active=null;rows=[];clearBackup();resetWorkFilters();reflectWorkspace();
  for(const id of ["paper","workspaceActivity","workspaceEvidence","publicationResult"])$(id).replaceChildren();
  $("publicationPhoto").value="";$("publicationConsent").checked=false;
