@@ -179,10 +179,10 @@
           <p class="only-web"><span class="desktop-label">电脑可直接进入工作台，需要断网时可下载电脑离线包。安卓手机可安装独立客户端，从桌面图标进入。</span><span class="phone-label">安卓 8.0 及以上可安装。新版从桌面图标直接进入工作台。</span>安卓应用首次断网也能阅读内置指南、查看本机台账。检测前需联网下载所选模型，工作组同步也需要网络。</p>
           <p class="only-app">停车后可从相册选图，也可拍摄驾驶室照片。首次检测先联网加载模型；拍照或实时取景时按提示允许使用相机。</p>
           <div class="actions only-app"><a class="btn" href="../#detect">检测一张照片</a><a class="btn outline" href="../#cameraPanel">打开摄像头</a></div>
-          <div class="actions only-web"><a class="btn desktop-action" href="../">打开网页版</a><a class="btn outline desktop-action" href="#offline-kit">使用电脑离线包</a><a class="btn apk-download" href="../downloads/mine-console.apk?v=2.3" download="mine-console.apk">下载安卓安装包（APK）</a><a class="btn outline phone-label" href="#offline-kit">使用电脑离线包</a></div>
+          <div class="actions only-web"><a class="btn desktop-action" href="../">打开网页版</a><a class="btn outline desktop-action" href="#offline-kit">使用电脑离线包</a><a class="btn apk-download" href="../downloads/mine-console.apk?v=2.3.1" download="mine-console.apk">下载安卓安装包（APK）</a><a class="btn outline phone-label" href="#offline-kit">使用电脑离线包</a></div>
           <details><summary>已有旧版，怎样保留记录？</summary><p>先在旧版使用的浏览器里确认工作组已同步，并从「安全员报告」导出需要保留的本机台账。下载并打开新版 APK，选择更新。新版使用原包名和签名，可覆盖安装。</p><p>首次打开新版要重新登录工作组。登录后可查看已同步的记录；仅存在原浏览器的台账和模型缓存各自独立。需要带入的本机工单，可先退出新版工作组，在「安全员报告」恢复到本机台账，然后再登录。完整报告保留工单结构，原始照片和视频请单独保存。模型在应用内首次检测时下载。</p></details>
           <details><summary>下载的报告、图片和录像在哪里？</summary><p>在安卓应用内点下载，安卓 10 及以上点「保存到下载」，默认保存到「下载/矿安循迹」。打开手机文件管理器，在「下载」中找到「矿安循迹」文件夹。要换目录，在保存时点「选择其他位置」。</p><p>安卓 8 和 9 会直接打开系统文件选择器。选择可写的文件夹并确认保存，再到该位置查看文件。</p></details>
-          <details><summary>安装、选图或打开相机时提示授权</summary><p>系统提示时，可为此次下载来源临时开启安装权限，结束后关闭。停车后，使用「选择图片」从系统文件选择器选图，「停车后拍照」调用系统相机。实时监测在应用中选择前后镜头，按提示允许相机权限。</p><p class="only-app">工作台、指南和推理组件已随应用安装。需要重新下载安装包时，可<a href="../downloads/mine-console.apk?v=2.3" download="mine-console.apk">保存安卓安装包</a>。</p><p>相机权限可在系统设置的「应用 → 矿安循迹 → 权限」中管理。遇到模型无法加载，先更新 Android System WebView，并检查联网状态和设备是否支持 WebAssembly SIMD。<a href="https://lures2019.github.io/.well-known/assetlinks.json">查看官方签名指纹</a>。</p></details>
+          <details><summary>安装、选图或打开相机时提示授权</summary><p>系统提示时，可为此次下载来源临时开启安装权限，结束后关闭。停车后，使用「选择图片」从系统文件选择器选图，「停车后拍照」调用系统相机。实时监测在应用中选择前后镜头，按提示允许相机权限。</p><p class="only-app">工作台、指南和推理组件已随应用安装。需要重新下载安装包时，可<a href="../downloads/mine-console.apk?v=2.3.1" download="mine-console.apk">保存安卓安装包</a>。</p><p>相机权限可在系统设置的「应用 → 矿安循迹 → 权限」中管理。遇到模型无法加载，先更新 Android System WebView，并检查联网状态和设备是否支持 WebAssembly SIMD。<a href="https://lures2019.github.io/.well-known/assetlinks.json">查看官方签名指纹</a>。</p></details>
         </section>
         <section class="chapter" id="first-photo"><h2>检测一张照片</h2>
           <ol class="steps"><li><strong>选图。</strong>进入工作台，点「检测一张图片」。首次联网会加载约 116 MB 的默认模型，等待期间可以先选图。</li><li><strong>核对候选框。</strong>点「运行检测」，选择候选编号可单看该框。遇到背光或夜景，可展开「暗处看不清，提亮后再测一次」，对照原图和提亮副本。误检可点「这个框有误」。</li><li><strong>登记复核。</strong>确认图片来自驾驶室。已登录时点「登记并同步到工作组」，未登录时可点「登记到本机台账」。停车对讲、使用耳部防护或短暂张口，应结合当班任务判断。</li></ol>
@@ -203,7 +203,7 @@
           <p>在电脑和手机分别点「工作组登录」，使用管理员分配的账号。已登录时登记的复核图、工单、框号和整改进度会同步到工作组；同事可在另一台设备打开同一工单处理。</p>
           <details><summary>登录能保持多久？</summary><p>个人设备可勾选「在此设备保持登录 210 天」。共用电脑取消勾选后，临时登录最长 12 小时。在工作组面板查看实际到期时间，到期后用原账号重新登录。</p></details>
           <details><summary>另一台设备找不到记录或复核图</summary><p>先核对两端的工作组账号和同步状态。未登录时登记的照片仅在本机台账可见。应用内拍照后先点画面下方的「保存拍摄原图」，确认文件已保存；相册选图请保留原件。交班时联网登录，重选原图、运行检测，点击「登记并同步到工作组」，看到同步成功后再通知接班人。已在工作组登记但缺图的工单，可在详情重选原图补图。</p></details>
-        </section>
+        <details><summary>工作组连不上时怎么办？</summary><p>图片检测、录像复盘与本机台账仍可用。若之前已登录，页面会切换到本机台账并暂停工作组同步；稍后从「工作组 → 重新连接工作组」检查连接。本机新增工单仍留在本机，需要共享时可联网重新选择原图登记。2.3.1 使用新的工作组访问地址，升级后请登录一次，工单和账号密码沿用原来的。</p></details></section>
         <section class="chapter" id="field-deployment"><h2>车载部署与班次</h2>
           <p>需要按班次或全天连续监测时，可用普通 USB 摄像头配合现有电脑试点，也可在具备 Linux 环境和相应算力的车载设备上运行常驻程序。</p>
           <ol class="steps"><li>驻车后固定镜头，在不同座椅位置检查口部、双耳和操作区域，再用夜班照明复测。</li><li>解压车载程序，打开 README。先用合成视频验收，再配置真实机位、班次时间和工作组账号。支持跨午夜班次。</li><li>试运行中核对丢流时段、重连补传和重启恢复。安全员可在安卓应用或电脑工作台复核同一批事件。</li></ol>

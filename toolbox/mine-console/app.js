@@ -120,7 +120,15 @@ function entry(r){
 }
 let refreshTicket=0,lastShownTicket=0;
 async function refresh(){
- const ticket=++refreshTicket,session=db.account();const records=await db.listCases(mode);
+ const ticket=++refreshTicket,session=db.account();
+ let records;
+ try{records=await db.listCases(mode);}
+ catch(error){
+   if(!session||!error.workspaceUnavailable||inputsLocked)throw error;
+   if(session!==db.account()||ticket!==refreshTicket)return;
+   await switchToLocalLedger("工作组未连通，已打开本机台账。");
+   return;
+ }
  if(session!==db.account()||ticket<lastShownTicket)return;
  lastShownTicket=ticket;
  presentRecords(records);
@@ -755,20 +763,23 @@ when("backup","change",async()=>{backupReport=null;$("restore").disabled=true;co
 when("restore","click",async()=>{if(!backupReport)return;$("restore").disabled=true;try{const result=await db.restoreReport(backupReport,mode);clearBackup();await refresh();$("backupPreview").textContent="恢复完成：新增 "+result.added+" 条，相同跳过 "+result.unchanged+" 条。"}catch(e){$("backupPreview").textContent=e.message;$("restore").disabled=false}});
 function fillAccount(input){const member=db.account();if(member){input.value=member.name;input.readOnly=true;}}
 function reflectWorkspace(){
- const member=db.account();
+ const member=db.account(),saved=db.savedAccount(),paused=saved&&!member;
  const groupStats=$("mgPanel");
  if(member)$("localStatsTitle").before(groupStats);
  else $("analytics").querySelector(".an-range").after(groupStats);
- const workspaceLabel=member?"我的工作组":"工作组登录";
+ const workspaceLabel=member?"我的工作组":paused?"恢复工作组连接":"工作组登录";
  $("openWorkspace").setAttribute("aria-label",workspaceLabel);
- $("openWorkspace").replaceChildren(el("span",workspaceLabel,"tool-full"),el("span",member?"工作组":"登录","tool-short"));
- $("workspaceLogin").hidden=Boolean(member);
- $("workspaceMember").hidden=!member;
- $("overviewWorkspace").textContent=member?"查看工作组动态":"连接工作组";
- $("workspaceIntro").textContent=member?"电脑与手机使用同一份工单。": "登录后在电脑和手机查看同一批记录。";
+ $("openWorkspace").replaceChildren(el("span",workspaceLabel,"tool-full"),el("span",saved?"工作组":"登录","tool-short"));
+ $("workspaceLogin").hidden=Boolean(saved);
+ $("workspaceMember").hidden=!saved;
+ $("workspaceLive").hidden=!member;
+ $("workspaceUseLocal").hidden=!member;
+ $("workspaceRefresh").textContent=paused?"重新连接工作组":"刷新处置动态";
+ $("overviewWorkspace").textContent=member?"查看工作组动态":paused?"重新连接工作组":"连接工作组";
+ $("workspaceIntro").textContent=member?"电脑与手机使用同一份工单。":paused?"当前显示本机台账，工作组同步已暂停。":"登录后在电脑和手机查看同一批记录。";
  $("workspaceStatus").textContent=member?
    member.name+" · "+(member.role==="safety"?"安全员":"驾驶员")+"。登录有效至 "+date(db.expiresAt())+"。":
-   "登录后可查看工作组工单、共享复核图和处置消息。本机工单需联网后重选原图并登记到工作组。";
+   paused?"当前使用本机台账。此设备保留 "+saved.name+" 的登录，重新连接后可继续查看工作组记录。":"可直接使用本机检测。登录后可查看工作组工单、共享复核图和处置消息。";
  $("publicationPanel").hidden=true;
 }
 async function loadActivity(){
@@ -801,8 +812,10 @@ async function openWorkspace(){
    catch(e){$("workspaceStatus").textContent=e.message}
  }
 }
-async function workspaceChanged(){window.dispatchEvent(new Event("mine-workspace-reset"));management.reset();if(tab==="analytics")management.refresh();refreshArchiveDirectory();
- cameraController?.stop();releasePhoto();active=null;rows=[];clearBackup();resetWorkFilters();reflectWorkspace();
+async function workspaceChanged({preservePhoto=false}={}){window.dispatchEvent(new Event("mine-workspace-reset"));management.reset();if(tab==="analytics")management.refresh();refreshArchiveDirectory();
+ cameraController?.stop();
+ if(preservePhoto&&photo){photo.record=null;$("openRegistered").hidden=true;}else releasePhoto();
+ active=null;rows=[];clearBackup();resetWorkFilters();reflectWorkspace();updateContext();
  for(const id of ["paper","workspaceActivity","workspaceEvidence","publicationResult"])$(id).replaceChildren();
  $("publicationPhoto").value="";$("publicationConsent").checked=false;
  presentRecords([]);
@@ -810,18 +823,33 @@ async function workspaceChanged(){window.dispatchEvent(new Event("mine-workspace
  if(db.account())sendPending();
  if(tab==="analytics")renderAnalytics(rows,mode,focusCase,modeLabel());
 }
+async function switchToLocalLedger(message){
+ db.useLocalLedger();await workspaceChanged({preservePhoto:true});
+ if(message)info(message);
+}
 for(const id of ["openWorkspace","overviewWorkspace","captureWorkspace"])when(id,"click",openWorkspace);
 when("closeWorkspace","click",()=>$("workspaceDialog").close());
 when("workspaceLogin","submit",async(event)=>{
  event.preventDefault();$("workspaceSignIn").disabled=true;
  try{
    await db.signIn($("workspaceUser").value.trim(),$("workspacePassword").value,$("workspaceRemember").checked);
-   await workspaceChanged();$("workspaceDialog").close();
+   await workspaceChanged();if(db.account())$("workspaceDialog").close();
  }catch(e){$("workspaceStatus").textContent=e.message;}
  finally{$("workspacePassword").value="";$("workspaceSignIn").disabled=false}
 });
 when("workspaceSignOut","click",async()=>{try{await db.signOut()}finally{await workspaceChanged();$("workspaceDialog").close()}});
-when("workspaceRefresh","click",async()=>{await refresh();await loadActivity()});
+when("workspaceUseLocal","click",async()=>{await switchToLocalLedger("当前显示本机台账。");$("workspaceDialog").close()});
+when("workspaceRefresh","click",async()=>{
+ const button=$("workspaceRefresh");
+ if(inputsLocked){$("workspaceStatus").textContent="请等当前操作完成后再切换。";return;}
+ button.disabled=true;$("workspaceStatus").textContent="正在检查工作组连接…";
+ try{
+   if(!db.account()){if(!await db.resumeWorkspace())return;await workspaceChanged();}
+   else await refresh();
+   if(db.account()){reflectWorkspace();await loadActivity();}
+ }catch(error){$("workspaceStatus").textContent=error.message;}
+ finally{button.disabled=false;}
+});
 when("publicationSubmit","click",async()=>{
  const status=$("publicationResult"),button=$("publicationSubmit"),file=$("publicationPhoto").files[0];
  if(!$("publicationConsent").checked||!file){status.textContent="请选择图片并确认有权公开。";return}
@@ -924,4 +952,5 @@ function followSelectLabels(){
  document.addEventListener("change",e=>{if(e.target.matches?.(selector))fit(e.target);});
 }
 followSelectLabels();
-refresh().then(openLinkedView).catch(e=>info("台账暂时无法打开。"+e.message));
+perform(openLinkedView);
+refresh().catch(e=>info("台账读取失败。"+e.message));
