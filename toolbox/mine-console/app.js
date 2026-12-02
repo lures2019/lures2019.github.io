@@ -55,6 +55,9 @@ function focusCase(r){
 function entry(r){const b=btn("",()=>focusCase(r),"entry"+(r.id===active?" selected":""));b.append(el("b",recordTitle(r)),el("span",db.STATUS_LABELS[r.status],"pill "+r.status),el("small",date(r.createdAt)+" · "+r.id.slice(0,8)));return b}
 async function refresh(){
  const session=db.account();const records=await db.listCases(mode);if(session!==db.account())return;
+ presentRecords(records);
+}
+function presentRecords(records){
  rows=records;if(!rows.some(r=>r.id===active))active=rows[0]?.id||null;
  const s=db.stats(rows);
  $("scopeTag").textContent=modeLabel();
@@ -540,7 +543,9 @@ async function openWorkspace(){
 }
 async function workspaceChanged(){
  cameraController?.stop();releasePhoto();active=null;rows=[];clearBackup();resetWorkFilters();reflectWorkspace();
- $("caseList").replaceChildren();$("detail").replaceChildren();
+ for(const id of ["paper","workspaceActivity","publicationResult"])$(id).replaceChildren();
+ $("publicationPhoto").value="";$("publicationConsent").checked=false;
+ presentRecords([]);
  await refresh();
  if(tab==="analytics")renderAnalytics(rows,mode,focusCase,modeLabel());
 }
