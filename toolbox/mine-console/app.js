@@ -10,7 +10,8 @@ import {worklist,periodReport,scopes} from "./worklists.js";
 import {branches,names,fieldLabels,fieldProfile as profile} from "./paths.js";
 import {mountArchiveDirectory} from "./archive-directory.js";
 const $=id=>document.getElementById(id);
-const inAndroidApp=/\bMineConsoleAndroid\/\d/.test(navigator.userAgent);
+const androidVersion=navigator.userAgent.match(/\bMineConsoleAndroid\/(\d+(?:\.\d+)*)/)?.[1];
+const inAndroidApp=Boolean(androidVersion);
 const refreshArchiveDirectory=mountArchiveDirectory();
 const mode="field";
 const management=mountManagement($("mgPanel"),{onLogin:openWorkspace,onEvent:showEvent,onCase:goToCase});
@@ -35,7 +36,7 @@ function when(id,event,fn){$(id).addEventListener(event,e=>perform(()=>fn(e)))}
 function date(v){return new Date(v).toLocaleString("zh-CN",{hour12:false})}
 function modeLabel(){return db.account()?"工作组台账":"本机台账"}
 function displayModel(value){const [name,sha]=(value||"").split(" @");return detectorCatalog.find(entry=>entry.sha256===sha)?.label||name||"尚未加载";}
-function equipment(){return {platform:inAndroidApp?"矿安循迹 Android / 2.0":"矿安循迹 Web",workspace:mode,storage:db.account()?"工作组":inAndroidApp?"本机应用":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"核对原图和当班记录。证据不足时，标为「待补证」。",network:navigator.onLine?"设备报告联网":"设备报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
+function equipment(){return {platform:inAndroidApp?"矿安循迹 Android / "+androidVersion:"矿安循迹 Web",workspace:mode,storage:db.account()?"工作组":inAndroidApp?"本机应用":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"核对原图和当班记录。证据不足时，标为「待补证」。",network:navigator.onLine?"设备报告联网":"设备报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
 function showEquipment(){const a=equipment();$("equipment").replaceChildren(...[["推理端",a.runtime],["检测器",a.model],["输入规格",a.geometry],["工作阈值（随模型固定）",a.threshold??"加载后显示"],["如何复核",a.profile],["记录保存位置",a.storage]].map(([k,v])=>{const x=el("div");x.append(el("small",k),el("b",String(v)));return x}))}
 when("exportEquipment","click",()=>download("矿安循迹-本机配置.json",equipment()));
 if(inAndroidApp){
@@ -59,7 +60,7 @@ async function digest(blob){
  if(!blob.size||blob.size>IMAGE_LIMITS.bytes)throw Error("请选择 64 MiB 以内的 JPEG、PNG 或 WebP。");
  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
 }
-function displayTab(value){if(inputsLocked && value!=="capture"){info("正在处理图片，完成后即可切换。");return}if(value!=="capture")cameraController?.stop();tab=value;for(const s of ["overview","capture","cases","map","analytics","reports"])$(s).hidden=value!==s;
+function displayTab(value){if(inputsLocked && value!=="capture"){info("正在处理图片，完成后即可切换。");return}if(tab==="cases" && value!=="cases")analyticsOrigin=null;if(value!=="capture")cameraController?.stop();tab=value;for(const s of ["overview","capture","cases","map","analytics","reports"])$(s).hidden=value!==s;
  if(value==="analytics"){renderAnalytics(rows,mode,focusCase,modeLabel());management.refresh();}
  if(value==="capture" && mode==="field")ensureDefault();
  if(value==="map")renderMap();
@@ -68,25 +69,49 @@ document.querySelectorAll("[data-tab],[data-go]").forEach(b=>b.addEventListener(
 if(inAndroidApp)window.mineConsoleBack=()=>{
  const dialog=Array.from(document.querySelectorAll("dialog[open]")).pop();
  if(dialog){dialog.close();return true}
+ if(tab==="cases" && $("cases").dataset.pane==="detail" && (caseOnPhone()||analyticsOrigin)){backToCaseList();return true}
  if(tab==="overview")return false;
  displayTab(tab==="reports"?"analytics":"overview");
  return true;
 };
 let workScope="all", workPage=1;
+let analyticsOrigin=null;
+const caseOnPhone=()=>matchMedia("(max-width:760px)").matches;
+function backToCaseList(){
+ const source=analyticsOrigin;analyticsOrigin=null;
+ if(source && source.account===db.account()){
+   displayTab("analytics");source.restore();return;
+ }
+ $("cases").dataset.pane="list";
+ const origin=Array.from($("caseList").querySelectorAll("[data-case-id]")).find(node=>node.dataset.caseId===active)||$("caseQueueTitle");
+ origin.focus({preventScroll:true});origin.scrollIntoView({block:"center"});
+}
+document.querySelector('nav [data-tab="cases"]').addEventListener("click",()=>{
+ analyticsOrigin=null;$("cases").dataset.pane="list";renderCases();
+});
 function resetWorkFilters(){workScope="all";workPage=1;$("statusFilter").value="";$("caseQuery").value=""}
-function currentWorklist(){return worklist(rows,{scope:workScope,status:$("statusFilter").value,query:$("caseQuery").value,page:workPage})}
-function focusCase(r){
+function currentWorklist(){return worklist(rows,{scope:workScope,status:$("statusFilter").value,query:$("caseQuery").value,page:workPage,pageSize:Number($("casePageSize").value)})}
+function focusCase(r,restoreAnalytics){
+ analyticsOrigin=typeof restoreAnalytics==="function"?{restore:restoreAnalytics,account:db.account()}:null;
  active=r.id;
  if(tab!=="cases"||!currentWorklist().visible.some(item=>item.id===r.id)){
   resetWorkFilters();
-  const list=worklist(rows,{scope:"all"}),index=rows.findIndex(x=>x.id===r.id);
+  const list=currentWorklist(),index=rows.findIndex(x=>x.id===r.id);
   workPage=Math.floor(Math.max(0,index)/list.pageSize)+1;
  }
- renderCases();displayTab("cases");$("detail").focus({preventScroll:true});if(innerWidth<711)$("detail").scrollIntoView({block:"start"})
+ renderCases();displayTab("cases");$("cases").dataset.pane="detail";
+ $("detail").focus({preventScroll:true});if(caseOnPhone())$("detail").scrollIntoView({block:"start"})
 }
-function entry(r){const b=btn("",()=>focusCase(r),"entry"+(r.id===active?" selected":""));b.append(el("b",recordTitle(r)),el("span",db.STATUS_LABELS[r.status],"pill "+r.status),el("small",date(r.createdAt)+" · "+r.id.slice(0,8)));return b}
+function entry(r){
+ const b=btn("",()=>focusCase(r),"entry"+(r.id===active?" selected":""));b.dataset.caseId=r.id;
+ if(r.id===active)b.setAttribute("aria-current","true");
+ b.append(el("b",recordTitle(r)),el("span",db.STATUS_LABELS[r.status],"pill "+r.status),el("small",date(r.createdAt)+" · "+r.id.slice(0,8)));return b;
+}
+let refreshTicket=0,lastShownTicket=0;
 async function refresh(){
- const session=db.account();const records=await db.listCases(mode);if(session!==db.account())return;
+ const ticket=++refreshTicket,session=db.account();const records=await db.listCases(mode);
+ if(session!==db.account()||ticket<lastShownTicket)return;
+ lastShownTicket=ticket;
  presentRecords(records);
 }
 function presentRecords(records){
@@ -105,33 +130,61 @@ function startDetection(){displayTab("capture")}
 when("startDetection","click",startDetection);
 when("pickDetector","click",()=>{displayTab("capture");$("detectorTitle").focus();$("detectorTitle").scrollIntoView({block:"center"});});
 for(const [key,v] of Object.entries(db.STATUS_LABELS))$("statusFilter").append(new Option(v,key));
-function newWorkSearch(){workPage=1;renderCases()}
+function newWorkSearch(){workPage=1;analyticsOrigin=null;$("cases").dataset.pane="list";renderCases()}
 when("statusFilter","change",newWorkSearch);when("caseQuery","input",newWorkSearch);
+when("casePageSize","change",newWorkSearch);
 document.querySelectorAll("[data-work]").forEach(b=>b.addEventListener("click",()=>{workScope=b.dataset.work;$("statusFilter").value="";newWorkSearch()}));
-when("casePrev","click",()=>{workPage--;renderCases()});when("caseNext","click",()=>{workPage++;renderCases()});
+function moveCasePage(delta){workPage+=delta;analyticsOrigin=null;renderCases()}
+when("casePrev","click",()=>moveCasePage(-1));when("caseNext","click",()=>moveCasePage(1));
 function renderCases(){
  releaseEvidenceView();
  const list=currentWorklist();
  workPage=list.page;
  document.querySelectorAll("[data-work]").forEach(b=>{b.textContent=scopes[b.dataset.work]+" "+list.counts[b.dataset.work];b.setAttribute("aria-pressed",String(b.dataset.work===workScope))});
- const r=list.visible.find(x=>x.id===active)||list.visible[0];active=r?.id||null;
+ const selected=list.visible.find(x=>x.id===active);
+ if(!selected && $("cases").dataset.pane==="detail")$("cases").dataset.pane="list";
+ const r=selected||list.visible[0];active=r?.id||null;
+ const empty=rows.length===0;
+ $("cases").classList.toggle("case-no-selection",!r);
+ $("caseFilters").hidden=empty;$("caseLedger").textContent=modeLabel();
+ $("caseCount").hidden=empty;
  $("caseCount").textContent="命中 "+list.matched.length+" / 本台账 "+rows.length+" 张"+(workScope==="archived"?" · 含合规、误检与复验通过":workScope==="overdue"?" · 截止日在今天之前且仍在整改或待复验":"");
- $("caseList").replaceChildren(...(list.visible.length?list.visible.map(entry):[el("p","当前条件下没有记录。")]));
- $("casePrev").disabled=list.page<=1;$("caseNext").disabled=list.page>=list.pages;$("casePages").hidden=list.pages<=1;
- $("casePageNumber").textContent="第 "+list.page+" / "+list.pages+" 页";
- const d=$("detail");d.replaceChildren();if(!r){d.append(el("h2","记录详情"),el("p","可修改筛选条件或在图像检测页登记线索。"));return}
- d.append(el("h2",recordTitle(r)),el("p",db.STATUS_LABELS[r.status]+" · "+modeLabel()+" · "+displayModel(r.model)),el("small","记录 "+r.id+" · "+r.width+"×"+r.height));
+ const entries=$("caseList");entries.replaceChildren(...list.visible.map(entry));
+ if(!r){
+   $("cases").dataset.pane="list";
+   const panel=el("div",null,"case-empty");
+   panel.append(el("h3",empty?"暂无登记工单":"没有符合条件的工单"),
+     el("p",empty?"在图像检测中登记一张图片后，可在这里核对线索并跟进处理。":"可以清除当前筛选，查看完整队列。"),
+     empty?btn("去检测图片",startDetection,""):btn("清除筛选",()=>{resetWorkFilters();newWorkSearch();$("caseQuery").focus()}));
+   entries.append(panel);
+ }
+ $("casePrev").disabled=list.page<=1;$("caseNext").disabled=list.page>=list.pages;$("casePages").hidden=!r;
+ $("casePageNumber").textContent=(list.visible.length?list.first+1:0)+"–"+(list.first+list.visible.length)+" / "+list.matched.length+" 条 · "+list.page+" / "+Math.max(1,list.pages)+" 页";
+ const d=$("detail");d.hidden=!r;d.replaceChildren();if(!r)return;
+ if(analyticsOrigin && analyticsOrigin.account!==db.account())analyticsOrigin=null;
+ const back=btn(analyticsOrigin?"← 返回统计明细":"← 返回工单队列",backToCaseList,
+   "case-back secondary"+(analyticsOrigin?" from-analytics":""));
+ const head=el("header",null,"case-detail-heading"),title=el("div",null,"case-title-line");
+ title.append(el("h2",recordTitle(r)),el("span",db.STATUS_LABELS[r.status],"pill "+r.status));
+ head.append(title,el("p","登记于 "+date(r.createdAt)),el("small","工单号 "+r.id));
+ if(r.owner)head.append(el("p",r.owner+" · 整改期限 "+r.due,"case-owner"));
+ const proof=el("section",null,"case-proof");proof.append(el("h3","现场证据"),el("p",r.detections.length+" 个候选框 · "+r.width+" × "+r.height+" · "+displayModel(r.model),"case-meta"));
+ if(r.detections.length){
+   const candidates=el("details"),items=el("ul");
+   for(const [i,det] of r.detections.entries())items.append(el("li",candidateLabel(r,i)+" · "+(det.score*100).toFixed(1)+"%"));
+   candidates.append(el("summary","查看候选框与置信度"),items);proof.append(candidates);
+ }
+ d.append(back,head,proof);
  const cat=new Set(r.detections.map(b=>b.classId===4?"A5":"A4"));const links=el("div",null,"actions");
- for(const c of cat)links.append(btn("追溯 "+c+" "+branches[c].name,()=>{branch=c;renderMap();displayTab("map")}));
- d.append(links);
- if(r.detections.some(v=>v.classId===2))d.append(el("p","先核实是否属于允许的调度对讲、是否停车，再判断处置。","context"));
- if(r.detections.some(v=>v.classId===4))d.append(el("p","单张张口仅是哈欠候选，应补查连续画面、休息与排班。","context"));
+ for(const c of cat)links.append(btn("追溯 "+c+" "+branches[c].name,()=>openRiskBranch(c)));
+ if(r.detections.some(v=>v.classId===2))proof.append(el("p","头侧设备请核对调度用途及停车状态。","context"));
+ if(r.detections.some(v=>v.classId===4))proof.append(el("p","哈欠线索可结合连续画面、休息和排班记录核实。","context"));
  if(mode==="field"){
    const member=db.account();
    const label=el("label",member?"选择同一原图核对，缺图时自动补到工作组":"选择同一原图核对候选框");
    const input=el("input"),canvas=el("canvas"),message=el("p");
    input.type="file";input.accept="image/jpeg,image/png,image/webp";canvas.hidden=true;
-   message.setAttribute("role","status");label.append(input);d.append(label,message,canvas);
+   message.setAttribute("role","status");label.append(input);proof.append(label,message,canvas);
    input.onchange=async()=>{
      const file=input.files[0];if(!file)return;
      input.disabled=true;canvas.hidden=true;message.textContent="正在核对原图…";
@@ -151,37 +204,112 @@ function renderCases(){
    };
  }
  if(db.account()){
-   d.append(evidencePanel(r));
+   proof.append(evidencePanel(r));
    const image=el("canvas"),message=el("p");image.hidden=true;message.setAttribute("role","status");
    const open=btn("查看工作组复核图",async()=>{open.disabled=true;try{
      const view=await createImageBitmap(await db.privatePreview(r.id));try{if(image.isConnected)draw(image,view,r.detections,r.width,r.height);}finally{view.close();}
      message.textContent="工单缩略图。核对细小物体时可重选原件。";
-   }catch(e){message.textContent=e.message;}finally{open.disabled=false;}});d.append(open,message,image);
+   }catch(e){message.textContent=e.message;}finally{open.disabled=false;}});proof.append(open,message,image);
  }
- const history=el("details");history.open=true;history.append(el("summary","处理经过（"+r.history.length+"）"));const auditList=el("ol");for(const h of r.history){const li=el("li");li.append(el("strong",(db.ACTION_LABELS[h.action]||"登记")+" · "+h.actor),el("div",h.note),el("small",date(h.at)));if(h.action==="confirm")li.append(el("div",confirmedBoxes(r,h)));if(h.evidence)li.append(el("div","复验材料："+h.evidence));if(h.pathReview)li.append(el("div",pathText(h.pathReview),"context"));auditList.append(li)} history.append(auditList);d.append(history);
- d.append(checklistForm(r),pathForm(r));
- if(r.owner)d.append(el("p","整改责任岗位："+r.owner+"　期限："+r.due));
- const form=el("form");form.append(el("h3","登记处置或司机说明"));
+ const history=el("section",null,"case-history");history.append(el("h3","处理经过"));
+ const latestHistory=el("ol"),previousHistory=el("ol");
+ for(const [i,h] of [...r.history].reverse().entries()){
+   const li=el("li");li.append(el("strong",(db.ACTION_LABELS[h.action]||"登记")+" · "+h.actor),el("small",date(h.at)),el("div",h.note));
+   if(h.action==="confirm")li.append(el("div",confirmedBoxes(r,h)));
+   if(h.evidence)li.append(el("div","复验材料："+h.evidence));
+   if(h.pathReview)li.append(el("div",pathText(h.pathReview),"context"));
+   (i===0?latestHistory:previousHistory).append(li);
+ }
+ history.append(latestHistory);
+ if(previousHistory.children.length){
+   const older=el("details");
+   older.append(el("summary","查看此前 "+previousHistory.children.length+" 条记录"),previousHistory);history.append(older);
+ }
+ const tools=el("section",null,"case-tools");
+ const direction=pathForm(r);
+ direction.addEventListener("toggle",()=>{
+   if(direction.open && tab==="cases" && caseOnPhone() && $("cases").dataset.pane!=="detail"){
+     $("cases").dataset.pane="detail";$("pathContext").focus();
+   }
+ });
+ tools.append(el("h3","现场核查工具"),checklistForm(r),direction,links);
+ const form=el("form",null,"case-decision");form.append(el("h3","登记处置或司机说明"));
  const field=(label,id,kind="input")=>{const lab=el("label",label);const input=el(kind);input.id=id;lab.append(input);form.append(lab);return input};
- const action=field("处理动作","action","select");for(const a of db.allowedActions(r))action.append(new Option(db.ACTION_LABELS[a],a));action.value="comment";
+ const allowed=db.allowedActions(r),perBox=r.detections.length>1 && allowed.includes("compliant");
+ const action=field("处理动作","action","select");
+ if(perBox)action.append(new Option("登记单个候选框意见","box-review"));
+ for(const a of allowed)action.append(new Option((a==="compliant"||a==="dismiss"?"整单":"")+db.ACTION_LABELS[a],a));
+ action.value="comment";
  const actionHint=el("p",null,"context");actionHint.id="reviewActionHint";action.setAttribute("aria-describedby",actionHint.id);form.append(actionHint);
  const actor=field("操作人代号（避免真名）","actor"),note=field("理由或现场补充","note","textarea"),owner=field("整改责任岗位","owner"),due=field("整改期限","due"),ev=field("执行 / 复验依据（材料编号或记录摘要）","evidence","textarea");due.type="date";fillAccount(actor);
+ const choice=field("核查哪一个候选框","boxReviewTarget","select"),judgment=field("该框的核查意见","boxReviewJudgment","select");
+ choice.append(new Option("选择框号与类别",""));
+ r.detections.forEach((det,i)=>choice.append(new Option(candidateLabel(r,i),String(i))));
+ judgment.append(new Option("选择核查意见",""));
+ for(const verdict of ["符合现场规定","模型误识别","疑似异常，待补证","有证据支持线索"])judgment.append(new Option(verdict,verdict));
+ form.insertBefore(choice.parentNode,note.parentNode);form.insertBefore(judgment.parentNode,note.parentNode);
+ const ackLabel=el("label",null,"check"),ack=el("input");ack.id="caseArchiveAck";ack.type="checkbox";
+ ackLabel.append(ack,document.createTextNode(r.detections.length?"已逐一核对全部 "+r.detections.length+" 个候选框，确认可以整单归档。":"已核对原图，确认本工单可以归档。"));
+ form.append(ackLabel);
  const boxes=el("fieldset");boxes.append(el("legend","本次人工确认可见的框"));r.detections.forEach((b,i)=>{const l=el("label",null,"check"),ch=el("input");ch.type="checkbox";ch.value=i;l.append(ch,document.createTextNode(candidateLabel(r,i)+" · "+(b.score*100).toFixed(1)+"%"));boxes.append(l)});form.append(boxes);
+ const save=el("button","保存处理记录");save.type="submit";
+ const archiving=()=>["compliant","dismiss"].includes(action.value);
+ const syncSave=()=>{save.disabled=archiving()&&!ack.checked;};
+ ack.onchange=syncSave;
  const toggle=()=>{owner.parentNode.hidden=due.parentNode.hidden=action.value!=="assign";ev.parentNode.hidden=!["submit","close"].includes(action.value);boxes.hidden=action.value!=="confirm";
-  actionHint.textContent=action.value==="dismiss"?"保存后，整张图片的工单将以误检归档。若仍有真实候选框，请选“确认可见线索”，勾选对应框号，并在理由中说明其余框的情况。":action.value==="confirm"?"按原图上的编号勾选有证据支持的候选框。可在理由中说明哪些框属于误认、哪些还需补证。":"";
+  const single=action.value==="box-review";
+  note.maxLength=600;
+  choice.disabled=judgment.disabled=!single;choice.required=judgment.required=single;
+  choice.parentNode.hidden=judgment.parentNode.hidden=!single;
+  ackLabel.hidden=!archiving();ack.required=archiving();ack.disabled=!archiving();ack.checked=false;syncSave();
+  actionHint.textContent=archiving()?"保存后整张图片将以“"+(action.value==="dismiss"?"误检":"合规")+"”归档。"+(perBox?"仍有待查框时，请选“登记单个候选框意见”，继续处理其他线索。":"请先核对现场证据。"):
+   single?"本次只登记所选框的意见，整单状态保持原值，其余候选框可继续复核。":
+   action.value==="confirm"?"按原图上的编号勾选有证据支持的候选框。可在理由中说明哪些框属于误认、哪些还需补证。":"";
   actionHint.hidden=!actionHint.textContent;if(action.value==="appeal"||action.value==="comment")note.placeholder="可说明车辆状态、调度用途、误认或其他情境";else note.placeholder="简要记录依据，避免姓名、车牌等个人信息"};action.onchange=toggle;toggle();
- const save=el("button","保存处理记录");save.type="submit";const message=el("p",null,"statusmsg");message.setAttribute("role","status");form.append(save,message);d.append(form);
- const shortcuts=el("div",null,"actions");shortcuts.append(btn("司机补充说明",()=>{action.value="comment";toggle();note.focus()}));if(db.allowedActions(r).includes("appeal"))shortcuts.append(btn("对结果提出申诉",()=>{action.value="appeal";toggle();note.focus()}));d.insertBefore(shortcuts,links);
+ const message=el("p",null,"statusmsg");message.setAttribute("role","status");form.append(save,message);
+ const shortcuts=el("div",null,"case-shortcuts actions");
+ shortcuts.append(btn("司机补充说明",()=>{action.value="comment";toggle();note.focus()}));
+ if(db.allowedActions(r).includes("appeal"))shortcuts.append(btn("对结果提出申诉",()=>{action.value="appeal";toggle();note.focus()}));
+ form.append(shortcuts);d.append(form,history,tools);
  form.onsubmit=async event=>{event.preventDefault();save.disabled=true;try{const details={actor:actor.value,note:note.value,owner:owner.value,due:due.value,evidence:ev.value,findingIndices:[...boxes.querySelectorAll("input:checked")].map(c=>Number(c.value))};
- await db.transition(r.id,r.revision,action.value,details);await refresh();info("已保存，可在处理经过中复查。")}catch(e){message.textContent=e.message}finally{save.disabled=false}};
+ let command=action.value;
+ if(archiving()&&!ack.checked)throw Error("请逐一核对候选框后再归档。");
+ if(command==="box-review"){
+   const index=Number(choice.value);
+   if(!perBox || !db.allowedActions(r).includes("compliant") || choice.value==="" || !r.detections[index] ||
+      !judgment.value || !details.note.trim())throw Error("请选择候选框、核查意见，并填写现场依据。");
+   details.note="逐框核查 · "+candidateLabel(r,index)+" · "+judgment.value+"。依据："+details.note.trim();
+   if(details.note.length>600)throw Error("框号、意见与现场依据合计最多 600 个字符，请缩短现场依据。");
+   command="comment";
+ }
+ await db.transition(r.id,r.revision,command,details);await refresh();info("已保存，可在处理经过中复查。")}catch(e){message.textContent=e.message}finally{syncSave()}};
 }
 import {renderRiskTree,renderCatalog,renderRiskSearch,factorIndex} from "./risk-tree.js";
 import {renderFieldRoutes} from "./field-routes.js";
 import {riskCatalog} from "./risk-catalog.js";
+let riskManualOpen=false;
+function chooseRiskView(manual,focus=false){
+ riskManualOpen=manual;
+ $("riskLookup").hidden=$("riskManual").hidden=!manual;
+ $("riskDiagram").hidden=manual;
+ $("openRiskManual").setAttribute("aria-pressed",String(manual));
+ $("jumpFieldRoutes").setAttribute("aria-pressed",String(!manual));
+ if(focus){
+   const heading=manual?$("riskLookup").querySelector("h2"):$("riskDiagram").querySelector("h3");
+   if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:"nearest"})}
+ }
+}
+function showFieldMap(){chooseRiskView(false,true)}
+function openRiskBranch(code){
+ branch=code;riskManualOpen=true;displayTab("map");
+ const heading=$("riskManual").querySelector("h2");
+ if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true});heading.scrollIntoView({block:"nearest"})}
+}
 function renderMap(){
- const view=$("branchView"),all=$("allRiskRoots");
- $("profileState").textContent=riskCatalog.length+"种现场情况可查。先选作业环节或输入眼前看到的事，再核对当班材料。";
- $("jumpFieldRoutes").onclick=()=>{const panel=view.querySelector(".fr-panel");panel.scrollIntoView({block:"start"});panel.querySelector("input").focus({preventScroll:true})};
+ const view=$("riskManual"),all=$("allRiskRoots");
+ $("profileState").textContent=riskCatalog.length+" 种现场情况可查。输入关键词，或选择下方的行为。";
+ $("jumpFieldRoutes").onclick=showFieldMap;
+ $("openRiskManual").onclick=()=>chooseRiskView(true,true);
  all.setAttribute("aria-pressed",String(branch==="ALL"));all.onclick=()=>{branch="ALL";renderMap();all.focus()};
  $("branches").replaceChildren(...Object.entries(branches).map(([key,description])=>{
    const b=btn("",()=>{branch=key;renderMap();$("branches").querySelector('[aria-pressed="true"]').focus()});
@@ -200,9 +328,9 @@ function renderMap(){
    section.open=true;$("pathBranch").value="OTHER";$("pathBranch").dispatchEvent(new Event("change"));$("pathContext").focus();
  }));
  else other.append(el("p","本台账目前没有工单；登记图像后，可在工单内保存其他现场情况。"));
- view.append(other);
+ if(!$("riskDiagram").firstElementChild)$("riskDiagram").append(renderFieldRoutes(profile,"ALL",riskCatalog));
  if(branch==="ALL"){
-   view.append(el("h2","按现场情况查"),el("p","展开一项可查看核查办法。也可以直接按具体作业环节找。"));
+   view.append(el("h2","按行为查核查办法"));
    for(const [code,v] of Object.entries(branches)){
       const d=el("details",null,"rt-root-group"),summary=el("summary");
       summary.append(el("strong",v.name),el("span",v.coverage));
@@ -212,10 +340,14 @@ function renderMap(){
    }
    view.append(factorIndex(profile,follow));
  }else{
-   const v=branches[branch];view.append(el("h2",v.name),el("span",v.coverage,"coverage"),el("p",v.need),renderCatalog(riskCatalog.filter(item=>item.branch===branch)),renderRiskTree(profile,branch,follow));
-   view.append(el("h3","现场核实与建议"));const actions=el("ol");v.checks.forEach(x=>actions.append(el("li",x)));view.append(actions);
+   const v=branches[branch];view.append(el("h2",v.name),el("span",v.coverage,"coverage"),el("p",v.need),renderCatalog(riskCatalog.filter(item=>item.branch===branch)));
+   const upstream=el("details",null,"rt-manual-section"),measures=el("details",null,"rt-manual-section");
+   upstream.append(el("summary","逐层核查上游因素"),renderRiskTree(profile,branch,follow));
+   const actions=el("ol");v.checks.forEach(x=>actions.append(el("li",x)));
+   measures.append(el("summary","现场核实与建议"),actions);view.append(upstream,measures);
  }
- view.append(renderFieldRoutes(profile,branch,riskCatalog),el("p","核查意见请与当班资料一起登记。缺少材料时，可先标为待补证。","rule"));
+ view.append(other,el("p","核查意见请与当班资料一起登记。缺少材料时，可先标为待补证。","rule"));
+ chooseRiskView(riskManualOpen);
 }
 const opinions={unknown:"待补证",supported:"材料支持该核查方向",contradicted:"材料与该假设不符",unrelated:"与本案无关"};
 function pathText(p){
@@ -309,6 +441,9 @@ function pathForm(r){
  return section;
 }
 function releasePhoto(){
+  const original=$("saveCaptureOriginal");
+  if(original.hasAttribute("href"))URL.revokeObjectURL(original.href);
+  original.removeAttribute("href");original.hidden=true;
   photoTicket++;photo?.bm?.close();photo=null;resetCandidates();
   const c=$("preview");c.hidden=true;c.width=c.height=1;
   $("photo").value=$("snap").value="";$("imgState").textContent="";
@@ -340,7 +475,7 @@ function reviewPreview(bitmap){
     throw Error("复核图过大，请缩小图片后再登记。");
   }finally{canvas.width=canvas.height=1;}
 }
-async function chooseCaptureFile(file){
+async function chooseCaptureFile(file,fromCamera=true){
   if(inputsLocked || !file)return;
   releasePhoto();
   const ticket=photoTicket;
@@ -349,6 +484,13 @@ async function chooseCaptureFile(file){
     const view=await bitmap(file);
     if(ticket!==photoTicket){view.bm.close();return}
     photo={...view,file,result:null,record:null};drawPhoto();
+    if(fromCamera){
+      const original=$("saveCaptureOriginal");
+      const suffix={jpeg:"jpg",png:"png",webp:"webp"}[file.type.split("/")[1]]||"jpg";
+      original.href=URL.createObjectURL(file);
+      original.download="驾驶室原图-"+new Date().toISOString().replace(/[:.]/g,"-")+"."+suffix;
+      original.hidden=false;
+    }
     $("imageViewTools").hidden=false;
     const {width,height,bm}=photo;
     $("imageSizing").textContent="原图 "+width+" × "+height+
@@ -358,7 +500,7 @@ async function chooseCaptureFile(file){
   }catch(error){if(ticket===photoTicket)$("imgState").textContent="读取失败："+error.message}
   updateDetectorControls();
 }
-function choosePhoto(id){return chooseCaptureFile($(id).files[0])}
+function choosePhoto(id){return chooseCaptureFile($(id).files[0],id==="snap")}
 function draw(c,bm,boxes,width=bm.width,height=bm.height,selected=-1,bright=false){
   const scale=Math.min(1,1200/Math.max(bm.width,bm.height));
   c.width=Math.max(1,Math.round(bm.width*scale));c.height=Math.max(1,Math.round(bm.height*scale));
@@ -414,7 +556,16 @@ when("runDark","click",async()=>{
     const {detectImage}=await import("./infer.js");const predictions=await detectImage(adjusted);
     const boxes=originalBoxes(predictions,adjusted,photo.width,photo.height);
     draw($("darkCanvas"),adjusted,boxes,photo.width,photo.height);
-    $("darkCandidates").replaceChildren(...boxes.map(b=>el("li",names[b.classId]+" · "+(b.score*100).toFixed(1)+"%")));
+    if(photo.feedback?.source==="dark")photo.feedback=null;
+    $("darkCandidates").replaceChildren(...boxes.map((b,i)=>{
+      const li=el("li"),label="提亮副本 #"+(i+1)+" · "+names[b.classId]+" · "+(b.score*100).toFixed(1)+"%";
+      const choice=btn(label+"　补充说明",()=>{
+        photo.feedback={source:"dark",label,box:b.box.map(Math.round).join(", ")};
+        if(photo.record){$("openRegistered").click();return;}
+        $("darkStatus").textContent="已选"+label+"。选择驾驶室情境并登记，打开工单即可补充现场说明。";
+      });
+      choice.className="secondary";li.append(choice);return li;
+    }));
     $("darkStatus").textContent="原图 "+photo.result.boxes.length+" 框 · 提亮副本 "+boxes.length+" 框。请结合原图判断。";
   }catch(e){$("darkStatus").textContent="复测未完成。"+e.message;}finally{adjusted?.close();lockInput(false);}
 });
@@ -517,13 +668,21 @@ when("registerCase","click",async()=>{
     if(db.account())input.preview=reviewPreview(photo.bm);
     const {record,duplicate,attached}=await db.createCase(input);
     photo.record=record;active=record.id;$("openRegistered").hidden=false;
-    $("imgState").textContent=attached?"已给原工单补上复核图，工作组成员可查看。":duplicate?"此图已有工单，打开可核对原登记的模型与候选。":db.account()?"图片和工单已同步到工作组。":"已登记到本机台账。";
+    $("imgState").textContent=attached?"已给原工单补上复核图，工作组成员可查看。":duplicate?"此图已有工单，打开可核对原登记的模型与候选。":db.account()?"图片和工单已同步到工作组。":$("saveCaptureOriginal").hidden?"已登记到本机台账，仅本机可见。请保留原图；交班时联网登录工作组，重选原图并登记。":"已登记到本机台账，仅本机可见。请先点画面下方的「保存拍摄原图」。交班时联网登录工作组，从保存位置重选原图并登记。";
     await refresh();
   }finally{lockInput(false)}
 });
 when("openRegistered","click",()=>{
   if(!photo?.record)return;
   const {record,result,feedback}=photo;focusCase(record);
+  if(feedback?.source==="dark"){
+    const note=$("note");
+    if(note){
+      note.value=feedback.label+"（原图坐标 "+feedback.box+"；仅供复核）。现场说明：";
+      note.focus();info("已带入提亮副本框号，补充说明后保存。");
+    }
+    return;
+  }
   if(!Number.isInteger(feedback))return;
   const original=record.detections[feedback],flagged=result.boxes[feedback];
   if(record.model!==result.model||!original||original.classId!==flagged.classId||
@@ -585,7 +744,7 @@ function reflectWorkspace(){
  $("workspaceIntro").textContent=member?"电脑与手机使用同一份工单。": "登录后在电脑和手机查看同一批记录。";
  $("workspaceStatus").textContent=member?
    "已登录 · "+(member.role==="safety"?"安全员":"驾驶员")+"。本次登录有效至 "+date(db.expiresAt())+"。":
-   "登录后可同步已登记工单和处置消息。离线时可使用本机台账。";
+   "登录后可查看工作组工单、共享复核图和处置消息。本机工单需联网后重选原图并登记到工作组。";
  $("publicationPanel").hidden=true;
 }
 async function loadActivity(){
@@ -693,6 +852,7 @@ function openLinkedView(){
  if(location.hash==="#public-gallery")return showGallery();
  if(location.hash==="#detect")return startDetection();
  if(location.hash==="#stats")displayTab("analytics");
+ if(location.hash==="#field-routes"){displayTab("map");showFieldMap();return;}
  if(location.hash==="#risk-map")displayTab("map");
 }
 window.addEventListener("hashchange",()=>perform(openLinkedView));

@@ -1,5 +1,5 @@
 import {zipSync} from "./vendor/fflate-zip.js";
-import {names} from "./paths.js";
+import {fieldLabels,names} from "./paths.js";
 import {STATUS_LABELS,ACTION_LABELS} from "./store.js";
 import {eventMedia} from "./workspace.js";
 
@@ -13,6 +13,7 @@ const packageRel="http://schemas.openxmlformats.org/package/2006/relationships";
 const hashBytes=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
 const frameNames={"photo":"触发抓拍","frame-middle":"过程抓拍","frame-end":"末段抓拍"};
 const clipStates={complete:"完整",interrupted:"提前结束",missing:"未保存录像"};
+const pathOpinions={unknown:"待补证",supported:"材料支持该核查方向",contradicted:"材料与该假设不符",unrelated:"与本案无关"};
 
 function safePart(text,max){
   const part=Array.from(String(text??"").normalize("NFC").replace(/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,"_")).slice(0,max).join("");
@@ -133,8 +134,15 @@ export async function exportEventFiles(event,caseRecord,readMedia=eventMedia,rev
       ...timeRows.filter(([,t])=>t).map(([label,t])=>{const frame=frames.find(f=>frameNames[f.kind]===label);return [label,local(t),t,frame?.width,frame?.height];})]},
     {name:"模型候选框",widths:[10,16,12,14,12,12,12,12,16],percentage:3,rows:[["框号","候选类别","类别 ID","置信度","左 x","上 y","右 x","下 y","属于触发类别"],
       ...event.detections.map((d,i)=>[i+1,names[d.classId],d.classId,d.score,...d.box,event.classes.includes(d.classId)?"是":"否"])]},
-    {name:"工单处置",widths:[14,20,26,36,32,22,18,58,36,15,22,18],rows:[["快照修订号","当前工单状态","动作","采集地时间","UTC 时间","操作人","动作后状态","理由或说明","依据","确认框号","责任岗位","期限"],
-      ...caseRecord.history.map(h=>[caseRecord.revision,STATUS_LABELS[caseRecord.status],ACTION_LABELS[h.action]||"登记",local(h.at),h.at,h.actor,STATUS_LABELS[h.to]||"",h.note,h.evidence,(h.findingIndices||[]).map(i=>i+1).join("、"),h.owner,h.due])]},
+    {name:"工单处置",widths:[14,20,26,36,32,22,18,58,36,15,22,18,18,38,48,26,58,58,68],rows:[
+      ["快照修订号","当前工单状态","动作","采集地时间","UTC 时间","操作人","动作后状态","理由或说明","依据","确认框号","责任岗位","期限","动作前状态","现场情境","工单核查方向","核查判断","核查材料或待取证说明","下一步安排","完整工单操作记录（JSON）"],
+      ...caseRecord.history.map(h=>{
+        const path=h.pathReview;
+        const direction=path?.direction||path?.nodes?.map(id=>fieldLabels[id]||id).join(" → ");
+        return [caseRecord.revision,STATUS_LABELS[caseRecord.status],ACTION_LABELS[h.action]||"登记",local(h.at),h.at,h.actor,STATUS_LABELS[h.to]||"",
+          h.note,h.evidence,(h.findingIndices||[]).map(i=>i+1).join("、"),h.owner,h.due,STATUS_LABELS[h.from]||"",
+          path?.context,direction,pathOpinions[path?.disposition],path?.evidence,path?.advice,JSON.stringify(h)];
+      })]},
     {name:"文件核对",widths:[35,25,16,72],rows:[["文件名","内容","字节数","SHA-256"],...manifest.map(m=>[m.name,m.kind,m.bytes,m.sha]),
       ["事件核查.xlsx","本工作簿的哈希见 SHA256SUMS.txt"]]}
   ];

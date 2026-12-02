@@ -8,3 +8,46 @@
 .an-choice,.an-case{color:#254b43;background:#f2f6f1;border:1px solid #c4d4cb;border-radius:6px;font-size:.83rem;font-weight:500;min-height:40px;padding:5px 10px}
 .an-case{display:grid;grid-template-columns:1fr auto;justify-items:start;gap:2px 12px;width:100%;margin:5px 0;padding:9px 12px;text-align:left}.an-case small{grid-column:1/-1;color:var(--an-muted)}.an-note{padding:15px 0;color:var(--an-muted)}.an-choices button:hover,.an-case:hover{background:#ddecdf}#anClear:disabled,.an-window button:disabled{cursor:default;opacity:.45}.an-kpis:empty{display:none}
 @media(max-width:710px){.an-columns{grid-template-columns:1fr}.an-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.an-range label{flex:1 1 130px}.an-heading{align-items:start}.an-chart{height:211px}.an-window{gap:7px}.an-window button{padding:6px 10px}.an-window span{font-size:.76rem}.an-choice{min-height:44px}}
+
+#anClassList,#anStateList{display:grid;align-content:start}
+#anClassList{grid-template-columns:minmax(0,1fr);gap:0}
+#anStateList{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.an-metric{display:grid;align-items:center;gap:6px;min-width:0;min-height:44px;margin:0;color:#21453e;line-height:1.38;text-align:start}
+.an-metric-name,.an-metric-count{min-width:0;overflow-wrap:anywhere}
+.an-metric-count{font-weight:650;text-align:end;font-variant-numeric:tabular-nums}
+.an-metric-count small{font-size:.75rem;font-weight:450;color:var(--an-muted)}
+#anClassList .an-metric{grid-template-columns:minmax(4em,1.4fr) repeat(2,minmax(0,1fr));border:0;border-bottom:1px solid var(--an-edge);border-radius:0;background:transparent}
+#anStateList .an-metric{grid-template-columns:minmax(0,1fr);align-content:center;gap:2px;padding:7px 10px;position:relative;background:#f6f8f5}
+#anStateList .an-metric-name{display:flex;gap:6px;align-items:center}
+#anStateList .an-metric-name::before{content:"";flex:0 0 7px;height:7px;border-radius:50%;background:var(--status-colour)}
+#anStateList .an-metric-count{text-align:start;padding-inline-start:13px}
+#anClassList .an-metric:hover,#anStateList .an-metric:hover,#anCases .an-case:hover{background:#edf4ee}
+#anClassList .an-metric[aria-pressed=true],#anStateList .an-metric[aria-pressed=true]{background:#e1efe6;box-shadow:inset 3px 0 #38755e}
+#analytics button:focus-visible,#analytics select:focus-visible{outline:2px solid #267b83;outline-offset:2px}
+#anDrill{--case-columns:minmax(7em,1.05fr) minmax(7em,.6fr) minmax(13em,1.6fr) minmax(5em,.55fr)}
+#anCaseHeaders,.an-case{display:grid;grid-template-columns:var(--case-columns);align-items:center;column-gap:12px;padding:10px 12px}
+#anCaseHeaders{background:#eff4f0;color:var(--an-muted);font-weight:600;font-size:.78rem;border-radius:6px 6px 0 0}
+#anCaseHeaders[hidden]{display:none}
+.an-case{min-height:48px;margin:0;background:transparent;border:0;border-bottom:1px solid var(--an-edge);border-radius:0;line-height:1.45}
+.an-case>*{min-width:0;overflow-wrap:anywhere}
+.an-case-date,.an-case-id{font-family:ui-monospace,monospace;font-size:.78rem;color:var(--an-muted);font-variant-numeric:tabular-nums}
+.an-case-id{user-select:text}
+.an-case-status{border-radius:4px;background:#e6eee8;color:#315748;font-size:.78rem;font-weight:600;padding:3px 6px}
+.an-pagination,.an-page-actions,.an-pagination label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.an-pagination{border-top:1px solid var(--an-edge);padding-top:12px;justify-content:space-between}
+.an-pagination label,.an-pagination select{width:auto;margin:0}
+.an-pagination label,#anCaseRange{font-size:.84rem;color:var(--an-muted)}
+#anCaseRange{font-variant-numeric:tabular-nums}
+.an-page-actions button{min-height:44px}
+.an-page-actions button:disabled{opacity:.45;cursor:default}
+@media(max-width:760px){
+  #anCaseHeaders{display:none}
+  .an-case{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name state" "date date" "id id";gap:3px 8px;padding:10px 4px}
+  .an-case-name{grid-area:name}.an-case-status{grid-area:state;justify-self:end}
+  .an-case-date{grid-area:date}.an-case-id{grid-area:id}
+  .an-case-date::before{content:"登记日期　"}.an-case-id::before{content:"工单号　"}
+}
+@media(max-width:450px){
+  .an-pagination{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .an-page-actions{grid-column:1/-1;justify-content:flex-end}
+}

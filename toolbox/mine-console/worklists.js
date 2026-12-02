@@ -4,7 +4,6 @@ import {stats} from "./store.js";
 export const scopes = Object.freeze({all:"全部", todo:"待办", archived:"已归档", overdue:"超期"});
 const archived = new Set(["closed", "compliant", "dismissed"]);
 const aliases = ["香烟 烟枝", "手机 低位操作", "手机通话 接电话 对讲机", "耳塞 耳机", "打哈欠"];
-const pageSize = 8;
 
 export function localDay(value = new Date()) {
   const d = value instanceof Date ? value : new Date(value);
@@ -32,7 +31,8 @@ function matches(row, terms) {
   return terms.every(t=>text.includes(t));
 }
 
-export function worklist(rows, {scope="all",status="",query="",page=1}, today=localDay()) {
+export function worklist(rows, {scope="all",status="",query="",page=1,pageSize=20}, today=localDay()) {
+  if (![20,50,100].includes(pageSize)) pageSize=20;
   const terms = folded(query).trim().split(/\s+/).filter(Boolean);
   const counts={all:rows.length,todo:0,archived:0,overdue:0};
   const matched=[];

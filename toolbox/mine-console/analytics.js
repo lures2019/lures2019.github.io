@@ -65,28 +65,44 @@ function button(text, click) {
   const item=node("button",text,"an-choice");
   item.type="button"; item.addEventListener("click",click); return item;
 }
+function metricButton(label, counts, click) {
+  const item=button("",click);
+  item.classList.add("an-metric");
+  item.append(node("span",label,"an-metric-name"));
+  for(const [count,unit] of counts) {
+    const value=node("span",count.toLocaleString("zh-CN"),"an-metric-count");
+    value.append(node("small"," "+unit));
+    item.append(value);
+  }
+  return item;
+}
 
 class Analytics {
   constructor() {
-    this.graphs=new Map(); this.mode=null; this.offset=0; this.selected=null; this.limit=PAGE; this.rev=0;
+    this.graphs=new Map(); this.mode=null; this.offset=0; this.selected=null; this.casePage=0; this.pageSize=20; this.rev=0;
     for (const id of ["anFrom","anTo","anUnit"]) $(id).addEventListener("change",()=>this.reset());
     $("anAll").onclick=()=>{ $("anFrom").value=""; $("anTo").value=""; this.reset(); };
     $("anRecent").onclick=()=>{
       const today=localDay(); $("anTo").value=today; $("anFrom").value=dayText(epochDay(today)-29); this.reset();
     };
-    $("anOlder").onclick=()=>{this.offset++; this.selected=null; this.limit=PAGE; this.draw();};
-    $("anNewer").onclick=()=>{this.offset--; this.selected=null; this.limit=PAGE; this.draw();};
-    $("anClear").onclick=()=>{this.selected=null; this.limit=PAGE; this.drill();};
-    $("anMore").onclick=()=>{this.limit+=PAGE;this.drill();};
+    $("anOlder").onclick=()=>{this.offset++; this.selected=null; this.casePage=0; this.draw();};
+    $("anNewer").onclick=()=>{this.offset--; this.selected=null; this.casePage=0; this.draw();};
+    $("anClear").onclick=()=>{this.selected=null; this.casePage=0; this.drill();};
+    $("anPageSize").onchange=()=>{
+      this.pageSize=Number($("anPageSize").value);
+      this.casePage=0; this.drill();
+    };
+    $("anCasePrevious").onclick=()=>{this.casePage--;this.drill();};
+    $("anCaseNext").onclick=()=>{this.casePage++;this.drill();};
     this.observer=new ResizeObserver(entries=>{
       for(const {target,contentRect} of entries) if(contentRect.width>0) this.graphs.get(target.id)?.resize();
     });
     for (const id of ["anTrend","anClasses","anStates"]) this.observer.observe($(id));
   }
-  reset() { this.offset=0; this.selected=null; this.limit=PAGE; this.draw(); }
+  reset() { this.offset=0; this.selected=null; this.casePage=0; this.draw(); }
   update(rows, mode, open, scope) {
     if(this.mode!==mode||this.scope!==scope) {
-      this.offset=0; this.selected=null; this.limit=PAGE;
+      this.offset=0; this.selected=null; this.casePage=0;
       $("anFrom").value=""; $("anTo").value=""; $("anUnit").value="day";
     }
     this.rows=rows; this.mode=mode; this.open=open; this.scope=scope;
@@ -94,7 +110,7 @@ class Analytics {
     this.draw();
   }
   select(type, key, label) {
-    this.selected={type,key,label};this.limit=PAGE;this.drill();
+    this.selected={type,key,label};this.casePage=0;this.drill();
     const target=$("anDrill");target.focus({preventScroll:true});target.scrollIntoView({block:"nearest"});
   }
   subset() {
@@ -105,19 +121,53 @@ class Analytics {
     if (type==="class") return this.report.cases.filter(r=>r.detections.some(d=>d.classId===key));
     return this.report.cases.filter(r=>r.status===key);
   }
+  openResult(row) {
+    const from=$("anFrom").value,to=$("anTo").value,unit=$("anUnit").value;
+    const {selected,offset,casePage,pageSize}=this;
+    this.open(row,()=>{
+      // Returning from a case can refresh the underlying report. Preserve the applied
+      // date/filter first, then locate the original work order within that result set.
+      if($("anFrom").value!==from || $("anTo").value!==to || $("anUnit").value!==unit ||
+          this.selected!==selected || this.offset!==offset || this.casePage!==casePage || this.pageSize!==pageSize){
+        $("anFrom").value=from;$("anTo").value=to;$("anUnit").value=unit;
+        $("anPageSize").value=String(pageSize);
+        Object.assign(this,{selected,offset,casePage,pageSize});this.draw();
+      }
+      const index=this.subset().findIndex(record=>record.id===row.id);
+      if(index>=0 && Math.floor(index/pageSize)!==this.casePage){
+        this.casePage=Math.floor(index/pageSize);this.drill();
+      }
+      const target=Array.from($("anCases").querySelectorAll(".an-case")).find(node=>node.dataset.caseId===row.id)||$("anDrill");
+      target.focus({preventScroll:true});target.scrollIntoView({block:"center"});
+    });
+  }
   drill() {
     const list=this.subset();
     $("anSubset").textContent=this.report ? (this.selected?.label||"所选期间")+" · "+list.length+" 张去重图片" : "请先选择有效期间。";
-    const items=list.slice(0,this.limit).map(row=>{
+    const pages=Math.ceil(list.length/this.pageSize);
+    this.casePage=Math.max(0,Math.min(this.casePage,pages-1));
+    const first=this.casePage*this.pageSize, last=Math.min(first+this.pageSize,list.length);
+    const items=list.slice(first,last).map(row=>{
       const name=[...new Set(row.detections.map(d=>names[d.classId]))].join("、")||"无候选框";
-      const item=button("",()=>this.open(row));
-      item.className="an-case";item.append(node("b",name),node("span",STATUS_LABELS[row.status]),
-        node("small",localDay(row.createdAt)+" · 工单 "+row.id.slice(0,8)));
+      const item=button("",()=>this.openResult(row));
+      const day=localDay(row.createdAt), time=node("time",day,"an-case-date");
+      time.dateTime=day;
+      const code=node("span",row.id,"an-case-id");
+      item.className="an-case";item.dataset.caseId=row.id;
+      item.append(node("b",name,"an-case-name"),time,code,node("span",STATUS_LABELS[row.status],"an-case-status"));
+      item.setAttribute("aria-label",name+"，登记日期 "+day+"，工单号 "+row.id+"，"+STATUS_LABELS[row.status]);
       return item;
     });
     $("anCases").replaceChildren(...(items.length?items:[node("p","该条件下没有工单。","an-note")]));
-    $("anMore").hidden=list.length<=this.limit;
+    $("anCaseHeaders").hidden=!items.length;
+    $("anCaseRange").textContent=list.length ? `第 ${first+1}–${last} 条，共 ${list.length} 条` : "共 0 条";
+    $("anCasePrevious").disabled=this.casePage===0;
+    $("anCaseNext").disabled=this.casePage+1>=pages;
     $("anClear").disabled=!this.selected;
+    for(const choice of document.querySelectorAll("#anClassList button, #anStateList button")){
+      const active=this.selected && this.selected.type===choice.dataset.type && String(this.selected.key)===choice.dataset.key;
+      choice.setAttribute("aria-pressed",String(Boolean(active)));
+    }
   }
   async draw() {
     const revision=++this.rev;
@@ -143,8 +193,15 @@ class Analytics {
     const pickClass=i=>this.select("class",i,names[i]);
     const pickStatus=key=>this.select("status",key,STATUS_LABELS[key]);
     $("anTrendList").replaceChildren(...this.bins.map((b,i)=>button(b.label+" · "+b.cases.length+" 张",()=>pickTime(i))));
-    $("anClassList").replaceChildren(...names.map((label,i)=>button(label+" · "+s.classImages[i]+" 张 / "+s.classCounts[i]+" 框",()=>pickClass(i))));
-    $("anStateList").replaceChildren(...statuses.map(key=>button(STATUS_LABELS[key]+" · "+s.statusCounts[key]+" 张",()=>pickStatus(key))));
+    $("anClassList").replaceChildren(...names.map((label,i)=>{
+      const item=metricButton(label,[[s.classImages[i],"张"],[s.classCounts[i],"框"]],()=>pickClass(i));
+      item.dataset.type="class"; item.dataset.key=String(i); return item;
+    }));
+    $("anStateList").replaceChildren(...statuses.map((key,i)=>{
+      const item=metricButton(STATUS_LABELS[key],[[s.statusCounts[key],"张"]],()=>pickStatus(key));
+      item.dataset.type="status"; item.dataset.key=key;
+      item.style.setProperty("--status-colour",colours[i]); return item;
+    }));
     this.drill();
     let ec;
     try { ec=await loadCharts(); } catch(e) {

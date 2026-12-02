@@ -5,6 +5,7 @@ const base=["127.0.0.1","localhost"].includes(location.hostname)&&new URLSearchP
 const key="mine-work-session";
 const deviceKey=key+":device:"+base;
 let session;
+let caseSnapshot=null;
 export const account=()=>session?.account;
 export const expiresAt=()=>session?.expires;
 function validSaved(raw){
@@ -14,6 +15,7 @@ function validSaved(raw){
 function forget(value){
   if(session!==value)return;
   session=null;
+  caseSnapshot=null;
   try{
     if(value?.binding){
       if(JSON.parse(localStorage.getItem(deviceKey))?.binding===value.binding)localStorage.removeItem(deviceKey);
@@ -46,7 +48,9 @@ async function request(path,{method="GET",data,photo,form,authenticated=true,bin
   try{result=await response.json();}catch{throw Error("这台服务器暂未开通工作组。");}
   if(!response.ok){
     if(response.status===401&&sent&&sent===session){forget(sent);window.dispatchEvent(new Event("mine-session-expired"));}
-    throw Error(result.error||"工作组暂时不可用。");
+    const error=Error(result.error||"工作组暂时不可用。");
+    error.status=response.status;
+    throw error;
   }
   return result;
 }
@@ -84,9 +88,10 @@ function managementQuery(unit,date,asOf,before){
   const q=new URLSearchParams({unit,date});if(asOf)q.set("asOf",asOf);if(before)q.set("before",before);return q;
 }
 export const managementReport=(unit,date,asOf)=>request("management/report?"+managementQuery(unit,date,asOf));
-export const managementEvents=(unit,date,before,asOf,routeId)=>{
+export const managementEvents=(unit,date,before,asOf,routeId,cohort)=>{
   const query=managementQuery(unit,date,asOf,before);
   if(routeId)query.set("route",routeId);
+  if(cohort)query.set("cohort",cohort);
   return request("management/events?"+query);
 };
 export const archiveInfo=id=>request("camera-events/"+encodeURIComponent(id)+"/archive");
@@ -96,8 +101,32 @@ export const publicGallery=page=>request("gallery?page="+page,{authenticated:fal
 export const publishPhoto=photo=>request("publication",{method:"POST",photo});
 export async function listCases(mode){
   if(!session||mode!=="field")return local.listCases(mode);
-  const {cases}=await request("cases");
-  return cases.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id));
+  const identity=session;
+  const order=records=>records.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||a.id.localeCompare(b.id));
+  for(let attempt=0;attempt<2;attempt++){
+    const cached=caseSnapshot?.identity===identity?caseSnapshot:null;
+    const params=new URLSearchParams({limit:"100"});
+    if(cached)params.set("known",cached.version);
+    const all=[];
+    try{
+      for(;;){
+        if(session!==identity)throw Error("工作组登录状态已更改。");
+        const page=await request("cases?"+params,{identity});
+        if(session!==identity)throw Error("工作组登录状态已更改。");
+        if(page.unchanged&&cached&&cached.version===page.snapshot)return cached.records;
+        if(!page.snapshot)return order(page.cases); // Previous service versions send one complete result.
+        all.push(...page.cases);
+        if(!page.next){
+          if(all.length!==page.total||new Set(all.map(row=>row.id)).size!==all.length)throw Error("工作组分页不完整，请刷新重试。");
+          const records=order(all);
+          caseSnapshot={identity,version:page.snapshot,records};return records;
+        }
+        params.delete("known");
+        params.set("snapshot",page.snapshot);params.set("after",page.next);
+      }
+    }catch(error){if(error.status!==409)throw error;}
+  }
+  throw Error("工作组正在连续更新。请稍后刷新，已显示的列表会保留。");
 }
 export async function createCase(input){
   if(!session||input.mode!=="field")return local.createCase(input);

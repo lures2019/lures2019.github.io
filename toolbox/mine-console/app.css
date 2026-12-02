@@ -56,3 +56,77 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,su
 #darkReview{border-top:1px solid #d4ded5;margin:1rem 0;padding:12px 0}#darkCanvas{width:100%;height:auto}
 
 .camera-proof{margin-block:1rem}.camera-proof dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.35rem .8rem}.camera-proof dt{color:var(--muted)}.camera-proof dd{margin:0;overflow-wrap:anywhere}.camera-proof img,.camera-proof video{display:block;max-width:100%;max-height:32rem}.camera-proof a{display:inline-block;margin:.5rem .8rem .5rem 0}
+
+/* The review queue and selected case share one workspace on wide screens. */
+#cases .casegrid{grid-template-columns:minmax(18rem,.82fr) minmax(0,1.38fr);align-items:start;gap:clamp(.8rem,2vw,1.5rem)}
+#cases .casegrid>*{min-width:0;max-height:none;overflow:visible}
+#cases.case-no-selection .casegrid{grid-template-columns:1fr}
+#cases :is(.case-queue-heading,.case-title-line){display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+#cases .case-queue-heading{margin-bottom:.85rem}
+#caseLedger,#cases .case-meta,#cases #caseCount,#cases .case-detail-heading small{font-size:.84rem;color:#4a615b}
+#cases .work-scopes{display:flex;gap:0;border:1px solid #bfcac4;border-radius:8px;overflow:hidden}
+#cases .work-scopes button{flex:1 1 0;min-width:0;min-height:44px;border:0;border-inline-end:1px solid #c5cfca;border-radius:0;padding:.35rem .1rem;font-size:.86rem}
+#cases .work-scopes button:last-child{border-inline-end:0}
+#cases .work-scopes button:focus-visible{outline-offset:-4px}
+#cases .case-filter-fields{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(6rem,.95fr);gap:.55rem}
+#cases .case-filter-fields label,#cases #casePages label{min-width:0;margin:0;font-size:.83rem}
+#cases .case-filter-fields :is(input,select){min-width:0;max-width:100%;min-height:44px}
+#cases #caseCount{margin:.7rem 0 .35rem}
+#cases #casePages{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .55rem;margin:.15rem 0 .55rem;font-size:.8rem}
+#cases #casePages[hidden],#cases #detail[hidden],#cases #caseFilters[hidden]{display:none}
+#cases #casePages label{display:flex;align-items:center;gap:.3rem;white-space:nowrap}
+#cases #casePageSize{width:auto;margin:0;padding:.15rem;min-height:40px}
+#cases .case-paging{display:flex;gap:.25rem;margin-inline-start:auto}
+#cases .case-paging button{min-height:40px;padding:.2rem .45rem;font-size:.82rem}
+#cases #casePages button:disabled{opacity:.52}
+#cases #caseList{max-height:clamp(20rem,63vh,46rem);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#cases .entry{padding:.7rem .55rem .7rem .8rem;border-inline-start:3px solid transparent;line-height:1.4}
+#cases .entry.selected{border-inline-start-color:#176755;background:#e7f1e9}
+#cases .entry:focus-visible{outline-offset:-4px}
+#cases .entry b{overflow-wrap:anywhere}
+#cases .entry small,#cases .case-detail-heading small{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#cases .case-empty{padding:clamp(1.25rem,3.3vw,2.75rem) 0 .8rem;border-top:1px solid var(--line)}
+#cases .case-empty p{max-width:38em}
+#cases .case-back{display:none}
+#cases .case-back.from-analytics{display:inline-flex;align-items:center;min-height:44px;margin-bottom:.8rem}
+#cases .case-title-line{align-items:baseline;justify-content:flex-start}
+#cases .case-title-line h2{font-size:clamp(1.35rem,2vw,1.8rem);line-height:1.3}
+#cases .case-detail-heading>p{margin:.45rem 0 .2rem}
+#cases .case-owner{font-weight:600}
+#cases #detail>section,#cases #detail>.case-decision{padding-top:1.1rem;margin-top:1.1rem;border-top:1px solid var(--line)}
+#cases #detail h3{font-size:1.06rem}
+#cases .case-proof p:empty,#cases .case-decision p:empty{display:none}
+#cases .case-proof .context{margin:.55rem 0;padding:.5rem .75rem}
+#cases .case-proof canvas{max-width:100%;height:auto}
+#cases .case-decision{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem .75rem}
+#cases .case-decision>*{grid-column:1/-1;min-width:0}
+#cases .case-decision>label{margin:.25rem 0}
+#cases .case-decision>label:has(>#action),#cases .case-decision>label:has(>#actor){grid-column:auto}
+#cases .case-decision>label:has(>#action){grid-row:2;grid-column:1}
+#cases .case-decision>label:has(>#actor){grid-row:2;grid-column:2}
+#cases .case-decision>button{justify-self:start}
+#cases .case-decision .check:has(>#caseArchiveAck):not([hidden]){display:flex;align-items:flex-start;gap:.65rem;padding:.65rem .85rem;border:1px solid #d8bd8e;background:#fff7e7;border-radius:7px}
+#cases #caseArchiveAck{flex:0 0 auto;width:1.05rem;height:1.05rem;margin:.17rem 0 0}
+#cases .case-shortcuts button{background:transparent;border-color:transparent;color:#275b50;padding:.2rem .3rem;font-size:.88rem;text-decoration:underline;text-underline-offset:.2em}
+#cases .case-history ol{margin:.55rem 0 0;padding:0;list-style:none}
+#cases .case-history li{border-inline-start:2px solid #a6c1b4;padding:.1rem .8rem;margin:.5rem 0}
+#cases .case-history li small{display:block;margin:.12rem 0}
+#cases .case-tools>details,#cases .case-history details{padding:.65rem 0;border:0;border-top:1px solid var(--line);border-radius:0}
+#cases .case-tools>details:first-of-type{margin-top:.6rem}
+#cases .case-tools summary,#cases .case-history summary{min-height:40px;align-content:center}
+@media(max-width:760px){
+  #cases .casegrid{display:block}
+  #cases[data-pane=list] #detail,#cases[data-pane=detail] #caseQueue{display:none}
+  #cases[data-pane=detail]>.page{display:none}
+  #cases .case-back{display:inline-flex;align-items:center;min-height:44px;margin:0 0 .8rem}
+  #cases #caseList{max-height:none;overflow:visible;scrollbar-gutter:auto}
+  #cases .case-decision{display:block}
+  #cases .case-decision label{display:block;margin:.65rem 0}
+  #cases .case-decision label[hidden],#cases .case-decision fieldset[hidden]{display:none}
+  #cases .case-decision>.case-shortcuts{margin-top:.4rem}
+  #cases .case-title-line h2{font-size:1.35rem}
+}
+@media(max-width:350px){
+  #cases .case-filter-fields{grid-template-columns:minmax(0,1fr)}
+  #cases .work-scopes button{font-size:.78rem}
+}

@@ -54,14 +54,14 @@ function rangeText({from,to}) {
   return from === to ? from : from + " 至 " + to;
 }
 
-function eventSummary(report) {
+function eventSummary(report,showEarlierReviews) {
   const {events, window, asOf, periodClosed} = report;
   const node = el("section","mg-ledger");
   const header = el("div","mg-ledger-header");
   header.append(el("h2",null,"事件复核概况"),el("span",null,periods[window.period] + "报　" + rangeText(window)));
   const figures = el("dl","mg-figures");
   for (const [key,label,note] of [
-    ["confirmed","已确认事件","有类别已确认"],
+    ["confirmed","已确认事件","本期采集，截至统计时至少一个类别已确认"],
     ["pending","待核事件","待核，未确认"],
     ["excluded","已排除事件","所有类别均排除"]
   ]) {
@@ -72,10 +72,14 @@ function eventSummary(report) {
     figures.append(item);
   }
   const footer = el("div","mg-ledger-footer");
-  const registration = events.total ? "登记 " + count(events.total) + " 起，按采集时间归期。" :
-    "本期暂无已登记事件。" + (report.activity.earlierEvents ? "本期复核了 " + count(report.activity.earlierEvents) + " 起往期事件。" : "值守覆盖时长未知。");
+  const registration = events.total ? "登记 " + count(events.total) + " 起，按采集时间归期。" : "本期暂无已登记事件。值守覆盖时长未知。";
   footer.append(el("span",null,registration),
     el("span",null,(periodClosed ? "已结束周期" : "未结束周期") + " · 统计截至 " + beijing(asOf) + "（北京时间）"));
+  if(report.activity.earlierEvents){
+    const earlier=button("查看本期复核的往期事件（"+count(report.activity.earlierEvents)+" 起）",showEarlierReviews);
+    earlier.setAttribute("aria-controls","mg-source-events");
+    footer.append(earlier);
+  }
   node.append(header,figures,footer);
   return node;
 }
@@ -203,7 +207,7 @@ function exportSummary(report) {
 function markdown(r) {
   const event = r.events;
   return [
-    "# 摄像头事件管理" + periods[r.window.period] + "报","",
+    "# 摄像头事件" + periods[r.window.period] + "报","",
     "统计期间　" + rangeText(r.window) + "（北京时间）",
     "统计截止　" + beijing(r.asOf) + "（北京时间）　" + (r.periodClosed ? "周期已结束" : "本期尚未结束"),"",
     "## 事件复核概况","",
@@ -234,7 +238,7 @@ function download(report, format) {
   const url = URL.createObjectURL(blob);
   const link = el("a");
   link.href = url;
-  link.download = "矿安循迹-" + periods[data.window.period] + "报-" + data.window.from + "-summary." + format;
+  link.download = "矿安循迹-摄像头事件" + periods[data.window.period] + "报-" + data.window.from + "-summary." + format;
   document.body.append(link);
   link.click();
   link.remove();
@@ -266,6 +270,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
   let owner = null;
   const eventPages = new Map();
   let selectedPath = null;
+  let selectedCohort = null;
   let selectionKey = "";
   let sourceGeneration = 0;
   let sourceOpen = false;
@@ -283,6 +288,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
     report = null;
     eventPages.clear();
     selectedPath = null;
+    selectedCohort = null;
     selectionKey = "";
     sourceOpen = false;
     units.value = "month";
@@ -314,13 +320,18 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
   }
   function sourceEvents(ticket,selectPath) {
     const sourceTicket = ++sourceGeneration;
+    const listOwner = owner;
     const current = () => canUse(ticket) && sourceTicket === sourceGeneration;
     const routeId = selectedPath?.routeId;
-    const node = section("原事件明细","按采集时间从新到旧排列。打开原事件可查看最新的逐类复核记录。");
+    const earlier = selectedCohort === "earlierReviewed";
+    const node = section(earlier ? "本期复核的往期事件" : "原事件明细",earlier ?
+      "按本期最后一次复核时间从新到旧排列，时间均为北京时间。打开原事件可查看最新记录。" :
+      "按采集时间从新到旧排列。打开原事件可查看最新的逐类复核记录。");
     node.id = "mg-source-events";
     const heading = node.querySelector("h2");
     heading.tabIndex = -1;
-    let matches = report.events.total;
+    let matches = earlier ? report.activity.earlierEvents : report.events.total;
+    if(earlier)node.append(button("返回本期采集事件",() => selectPath(null)));
     if (selectedPath) {
       matches = report.paths.find(p => p.routeId === routeId)?.events || 0;
       const filter = el("div","mg-source-filter");
@@ -332,13 +343,14 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
       node.append(filter);
     }
     if (!matches) {
-      node.append(el("p","mg-blank",routeId ? "截至本次统计，已无事件支持该路径。" : "所选周期暂无登记事件。"));
+      node.append(el("p","mg-blank",earlier ? "本期没有复核往期事件。" : routeId ? "截至本次统计，已无事件支持该路径。" : "所选周期暂无登记事件。"));
       return {node,ready:Promise.resolve()};
     }
     const state = statusLine();
     const rows = el("ul","mg-events");
     const pager = el("div","mg-pages");
-    const saved = eventPages.get(routeId);
+    const pageKey = selectedCohort || routeId;
+    const saved = eventPages.get(pageKey);
     const history = saved ? [...saved.history] : [null];
     let page = saved?.index || 0, next = null, loading = false, loaded = false;
     const prevButton = button("上一页",() => load(page - 1,history[page - 1],true));
@@ -348,7 +360,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
     let failedPage;
     retry.hidden = true;
     pager.append(prevButton,position,nextButton,retry);
-    const disclosure = detail((routeId ? "查看支持该路径的 " : "查看本期 ") + count(matches) + " 起原事件",[state,rows,pager]);
+    const disclosure = detail((earlier ? "查看本期复核的 " : routeId ? "查看支持该路径的 " : "查看本期 ") + count(matches) + " 起原事件",[state,rows,pager]);
     disclosure.open = sourceOpen;
     disclosure.addEventListener("toggle",() => {
       if (!current()) return;
@@ -357,7 +369,9 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
     });
     node.append(disclosure);
     async function openWork(handler,id) {
-      if (!current()) return;
+      // A same-period refresh keeps this list visible until its successor is ready.
+      // The visible row still refers to the exact event or case in the same account.
+      if (!node.isConnected || !listOwner || account() !== listOwner) return;
       try { await handler(id); }
       catch (error) {
         if (current()) state.textContent = "未能打开记录。" + error.message + " 请重试。";
@@ -370,7 +384,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
       retry.hidden = true;
       state.textContent = "正在读取第 " + (index+1) + " 页…";
       try {
-        const result = await managementEvents(report.window.period,report.window.anchor,cursor,report.asOf,routeId);
+        const result = await managementEvents(report.window.period,report.window.anchor,cursor,report.asOf,routeId,selectedCohort);
         if (!current()) return;
         if (result.asOf !== report.asOf) throw Error("明细统计截止时间已变化，请刷新统计。");
         const fragment = document.createDocumentFragment();
@@ -379,8 +393,16 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
           const info = el("div");
           const when = el("time",null,beijing(event.frameAt));
           when.dateTime = event.frameAt;
+          if(earlier){
+            const reviewed = el("time",null,"本期最后复核 "+beijing(event.reviewedAt));
+            reviewed.dateTime=event.reviewedAt;
+            const line=el("div");
+            line.append(reviewed);
+            info.append(line);
+            when.prepend("采集 ");
+          }
           info.append(when,el("span","mg-event-classes",event.classes.map(id=>names[id]).join("、")),
-            el("small","mg-source-ref",(event.station || "未登记机位") + " · 事件 " + event.id.slice(-8)));
+            el("small","mg-source-ref",(event.station || "未登记机位") + " · 事件 " + (earlier ? event.id : event.id.slice(-8))));
           const actions = el("div","mg-event-actions");
           const open = button("查看事件",() => openWork(onEvent,event.id));
           open.dataset.mgEvent = event.id;
@@ -398,7 +420,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
         loaded = true;
         history[index] = cursor;
         page = index;
-        eventPages.set(routeId,{index,history:[...history]});
+        eventPages.set(pageKey,{index,history:[...history]});
         next = result.next;
         position.textContent = "第 " + (page+1) + " 页";
         state.textContent = "第 " + (page+1) + " 页，共显示 " + count(result.items.length) + " 起。";
@@ -426,6 +448,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
     if (!samePeriod) {
       eventPages.clear();
       selectedPath = null;
+      selectedCohort = null;
       selectionKey = key;
       body.replaceChildren();
     }
@@ -442,9 +465,10 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
       report = result;
       const split = el("div","mg-split");
       let source = sourceEvents(ticket,selectPath);
-      function selectPath(path) {
+      function selectPath(path,cohort=null) {
         if (!canUse(ticket)) return;
         selectedPath = path;
+        selectedCohort = cohort;
         sourceOpen = true;
         const replacement = sourceEvents(ticket,selectPath);
         source.node.replaceWith(replacement.node);
@@ -457,7 +481,7 @@ export function mountManagement(container, {onLogin,onEvent,onCase}) {
       if (samePeriod) await source.ready;
       if (!canUse(ticket)) return;
       const lastFocus = document.activeElement?.dataset.mgEvent;
-      body.replaceChildren(eventSummary(report),split,reviewWork(report),exportBox(ticket),source.node);
+      body.replaceChildren(eventSummary(report,()=>selectPath(null,"earlierReviewed")),split,reviewWork(report),exportBox(ticket),source.node);
       if (lastFocus) source.node.querySelector('[data-mg-event="' + CSS.escape(lastFocus) + '"]')?.focus({preventScroll:true});
       notice.textContent = "已更新" + periods[report.window.period] + "报。";
       notice.classList.add("mg-sr-status");
