@@ -85,6 +85,8 @@ python3.11 -m venv /tmp/mine-edge-qa
 
 脚本只在临时目录生成视频、数据库与测试配置，不操作真实摄像头。第一段调用真实默认权重核验 CPU 推理；第二段使用可控类别输出以核验录制、三帧与去重，不能用来计算识别精度。在 Linux 上还向独立测试进程发出 SIGTERM 与 SIGKILL，分别核验部分录像落盘和重启后触发帧恢复。配置有本地隔离 Worker 时，通过 `MINE_WORKER_TEST_URL` 指定回环 URL、`MINE_EDGE_TEST_PASSWORD` 指定该临时服务的 driver 密码，可核验同号重传与私有归档。
 
-将 `edge/linux-acceptance.yml` 复制为 `.github/workflows/mine-edge-qa.yml`，把本目录 Python 文件、requirements、服务单元与本说明放在 `Projects/mine_console/edge/`。实际 Worker 依赖放在 `Projects/mine_console/` 原有位置，包括 `workspace-worker.mjs`、`workspace-http.mjs`、`camera-evidence.mjs`、`management-worker.mjs`、`publication-relay.mjs`、`wrangler.toml` 和 `web/{store,paths,field-routes-data,default-model,baseline-models,management-metrics}.js`。指定分支的边缘程序或工作流发生推送时，Ubuntu CI 使用公开模型、随机临时账号与本地 workerd 执行上述两段验收。流程不依赖仓库机密、不接入真实矿区工作组。
+将 `edge/linux-acceptance.yml` 复制为 `.github/workflows/mine-edge-qa.yml`，把本目录 Python 文件、requirements、服务单元与本说明放在 `Projects/mine_console/edge/`。实际 Worker 依赖放在 `Projects/mine_console/` 原有位置，包括 `workspace-worker.mjs`、`workspace-http.mjs`、`camera-evidence.mjs`、`management-worker.mjs`、`publication-relay.mjs`、`wrangler.toml` 和 `web/{store,paths,field-routes-data,default-model,baseline-models,management-metrics,image-input,infer}.js`、`web/vendor/ort.wasm.min.mjs` 及其配套运行时与许可。指定分支的边缘程序或依赖发生推送时，Ubuntu CI 使用公开模型、随机临时账号与本地 workerd 执行上述两段验收。流程不依赖仓库机密、不接入真实矿区工作组。
 
 部署接口参考 [ONNX Runtime CPU](https://onnxruntime.ai/docs/get-started/with-python.html)、[OpenCV Video I/O](https://docs.opencv.org/4.x/d4/d15/group__videoio__flags__base.html) 和 [systemd 凭据目录](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html)。
+
+CI 的 `edge/ci_worker.cjs` 也应按原路径复制。它在回环接口运行经打包的正式 Worker 和 SQLite Durable Object，供鉴权上传测试使用。Ubuntu 验收先在无后端环境运行真实 CPU、离线和进程恢复检查，随后启动工作组测试服务。CI 从博客部署分支检出公开权重分片并独立核验；现场首次装机仍可用下载命令。
