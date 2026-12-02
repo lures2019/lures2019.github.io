@@ -68,21 +68,31 @@ async function dimensions(file) {
     }
   }
   if(!width||!height)throw Error("无法读取 JPEG、PNG 或 WebP 尺寸，请在相册另存后重试。");
-  return rotation>=5 ? {width:height,height:width} : {width,height};
+  return rotation>=5 ? {width:height,height:width,swapsAxes:true} : {width,height,swapsAxes:false};
 }
 
 export async function prepareImage(file) {
   if(!file || !file.size || file.size>IMAGE_LIMITS.bytes)throw Error("请选择 64 MiB 以内的 JPEG、PNG 或 WebP。");
   if(file.type&&!formats.includes(file.type))throw Error("支持 JPEG、PNG、WebP，请先转换格式。");
-  const {width,height}=await dimensions(file);
+  const {width,height,swapsAxes}=await dimensions(file);
   if(Math.max(width,height)>IMAGE_LIMITS.side || width*height>IMAGE_LIMITS.pixels)throw Error("图片超过 1.8 亿像素或单边 65,535 像素，请先在相册等比缩小。");
   const scale=Math.min(1,IMAGE_LIMITS.workSide/Math.max(width,height),Math.sqrt(IMAGE_LIMITS.workPixels/(width*height)));
   const workWidth=Math.max(1,Math.round(width*scale)),workHeight=Math.max(1,Math.floor(height*scale));
   const safeWidth=Math.max(1,Math.min(workWidth,Math.floor(IMAGE_LIMITS.workPixels/workHeight)));
-  const opts={imageOrientation:"from-image",resizeQuality:"high"};
+  // Keep the decoder's default EXIF handling. Older Android WebView rejects
+  // the explicit "from-image" enum even when it applies orientation by default.
+  const opts={resizeQuality:"high"};
   if(scale<1){opts.resizeWidth=safeWidth;opts.resizeHeight=workHeight;}
   let bm;
-  try {bm=await createImageBitmap(file,opts);}
+  try {
+    bm=await createImageBitmap(file,opts);
+    // WebView 110 can resize before rotating. Retry only if the two measured
+    // axes are exactly reversed, without increasing the pixel budget.
+    if(swapsAxes && scale<1 && safeWidth!==workHeight && bm.width===workHeight && bm.height===safeWidth){
+      bm.close();
+      bm=await createImageBitmap(file,{...opts,resizeWidth:workHeight,resizeHeight:safeWidth});
+    }
+  }
   catch {throw Error("本机无法解码这张图片，请重选完整原件或在相册缩小后重试。");}
   if(bm.width!==safeWidth||bm.height!==workHeight){
     bm.close();throw Error("浏览器解码的图片方向或尺寸异常，请在相册按当前方向另存后重试。");

@@ -10,6 +10,7 @@ import {worklist,periodReport,scopes} from "./worklists.js";
 import {branches,names,fieldLabels,fieldProfile as profile} from "./paths.js";
 import {mountArchiveDirectory} from "./archive-directory.js";
 const $=id=>document.getElementById(id);
+const inAndroidApp=/\bMineConsoleAndroid\/\d/.test(navigator.userAgent);
 const refreshArchiveDirectory=mountArchiveDirectory();
 const mode="field";
 const management=mountManagement($("mgPanel"),{onLogin:openWorkspace,onEvent:showEvent,onCase:goToCase});
@@ -34,10 +35,14 @@ function when(id,event,fn){$(id).addEventListener(event,e=>perform(()=>fn(e)))}
 function date(v){return new Date(v).toLocaleString("zh-CN",{hour12:false})}
 function modeLabel(){return db.account()?"工作组台账":"本机台账"}
 function displayModel(value){const [name,sha]=(value||"").split(" @");return detectorCatalog.find(entry=>entry.sha256===sha)?.label||name||"尚未加载";}
-function equipment(){return {platform:"矿安循迹 / 1.0",workspace:mode,storage:db.account()?"工作组":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"核对原图和当班记录。证据不足时，标为「待补证」。",network:navigator.onLine?"浏览器报告联网":"浏览器报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
+function equipment(){return {platform:inAndroidApp?"矿安循迹 Android / 2.0":"矿安循迹 Web",workspace:mode,storage:db.account()?"工作组":inAndroidApp?"本机应用":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"核对原图和当班记录。证据不足时，标为「待补证」。",network:navigator.onLine?"设备报告联网":"设备报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
 function showEquipment(){const a=equipment();$("equipment").replaceChildren(...[["推理端",a.runtime],["检测器",a.model],["输入规格",a.geometry],["工作阈值（随模型固定）",a.threshold??"加载后显示"],["如何复核",a.profile],["记录保存位置",a.storage]].map(([k,v])=>{const x=el("div");x.append(el("small",k),el("b",String(v)));return x}))}
 when("exportEquipment","click",()=>download("矿安循迹-本机配置.json",equipment()));
-when("offline","click",async()=>{const target=$("offlineState");if(!("serviceWorker" in navigator)){target.textContent="当前环境不支持离线缓存，请使用本机解压版。";return}
+if(inAndroidApp){
+ $("offline").textContent="打开检测，准备离线模型";
+ $("offlineState").textContent="计算组件已随应用安装。首次联网加载所选模型，看到「模型已缓存」后，可断网试测一张。";
+}
+when("offline","click",async()=>{const target=$("offlineState");if(inAndroidApp){displayTab("capture");$("modelChoice").scrollIntoView({block:"center"});return}if(!("serviceWorker" in navigator)){target.textContent="当前环境不支持离线缓存，请使用本机解压版。";return}
  $("offline").disabled=true;target.textContent="正在准备离线计算组件…";try{const reg=await navigator.serviceWorker.getRegistration("./");if(!reg?.active)throw Error("请稍候刷新，再准备离线组件。");const channel=new MessageChannel();
  await new Promise((resolve,reject)=>{const t=setTimeout(()=>{channel.port1.close();reject(Error("网络超时，请联网重试。"))},90000);channel.port1.onmessage=e=>{clearTimeout(t);channel.port1.close();e.data==="ok"?resolve():reject(Error("缓存写入失败，请检查网络和可用空间。"))};reg.active.postMessage("prepare-runtime",[channel.port2])});
  target.textContent="计算组件已就绪。请联网完成一次默认模型加载，再断网试测一张。"}catch(e){target.textContent=e.message}finally{$("offline").disabled=false}});
@@ -60,6 +65,13 @@ function displayTab(value){if(inputsLocked && value!=="capture"){info("正在处
  if(value==="map")renderMap();
  document.querySelectorAll("[data-tab]").forEach(b=>{if(b.dataset.tab===value)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});window.scrollTo(0,0)}
 document.querySelectorAll("[data-tab],[data-go]").forEach(b=>b.addEventListener("click",()=>displayTab(b.dataset.tab||b.dataset.go)));
+if(inAndroidApp)window.mineConsoleBack=()=>{
+ const dialog=Array.from(document.querySelectorAll("dialog[open]")).pop();
+ if(dialog){dialog.close();return true}
+ if(tab==="overview")return false;
+ displayTab(tab==="reports"?"analytics":"overview");
+ return true;
+};
 let workScope="all", workPage=1;
 function resetWorkFilters(){workScope="all";workPage=1;$("statusFilter").value="";$("caseQuery").value=""}
 function currentWorklist(){return worklist(rows,{scope:workScope,status:$("statusFilter").value,query:$("caseQuery").value,page:workPage})}
@@ -473,7 +485,7 @@ function prepareModel(manual=false){
    model=null;showEquipment();
    if(/SIMD|WebAssembly.*not supported/i.test(e.message)){
      const missing=typeof WebAssembly==="undefined"?"WebAssembly":"WebAssembly SIMD";
-     state.textContent="当前浏览器缺少 "+missing+"，无法运行图像检测。请用新版 Chrome 或 Edge 打开工作台。你仍可查看台账、处理工单和浏览统计。";return;
+     state.textContent=(inAndroidApp?"手机的系统 WebView 缺少 "+missing+"，请在系统应用商店更新 Android System WebView，重新打开矿安循迹。":"当前浏览器缺少 "+missing+"，无法运行图像检测。请用新版 Chrome 或 Edge 打开工作台。")+"你仍可查看台账、处理工单和浏览统计。";return;
    }
    state.textContent="加载失败："+(e.message==="Failed to fetch"?"网络暂时不可用，请联网重试。已校验的分片可复用。":e.message);
    $("retryModel").hidden=false;
@@ -650,7 +662,7 @@ window.addEventListener("mine-session-expired",()=>perform(workspaceChanged));
 window.addEventListener("mine-session-changed",()=>perform(workspaceChanged));
 setInterval(()=>{if(db.account()&&!document.hidden&&!inputsLocked&&["overview","analytics"].includes(tab))refresh().catch(()=>{});},15000);
 window.addEventListener("focus",()=>{if(!inputsLocked&&["overview","analytics"].includes(tab))perform(refresh)});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+if(!inAndroidApp&&"serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
 cameraController=mountCamera({currentModel:()=>!inputsLocked&&!loadingModel&&model,choosePhoto:chooseCaptureFile,draw,labels:names});
 $("snapOption").hidden=!(/Android|iPhone|iPad/i.test(navigator.userAgent)||navigator.userAgentData?.mobile===true);
 reflectWorkspace();

@@ -97,6 +97,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(404)
         return None
 
+    def send_head(self):
+        # Neither the APK nor the ZIP itself is nested in the desktop kit.
+        path = self.path.partition("?")[0]
+        if path in {"/downloads/mine-console.apk", "/downloads/mine-console-web.zip"}:
+            if not Path(self.translate_path(path)).is_file():
+                self.send_response(302)
+                self.send_header("Location", PUBLIC_BASE + path.lstrip("/"))
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return None
+        return super().send_head()
+
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path.startswith("/local-model/") or path == "/api/camera-frame":

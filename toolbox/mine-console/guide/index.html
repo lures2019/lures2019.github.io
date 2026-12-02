@@ -1,14 +1,221 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#153d39"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'"><title>矿安循迹 · 说明与下载 | 百宝箱</title><link rel="icon" href="../icon192.png">
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f5f4ed;color:#193631;font:16px/1.72 system-ui,"Microsoft YaHei",sans-serif}main,nav,footer{max-width:820px;margin:auto;padding:0 24px}header{border-bottom:1px solid #cdd5ca;background:#fff}nav{display:flex;align-items:center;gap:12px;min-height:55px;font-size:.88rem}a{color:#166359;text-underline-offset:3px}nav a{text-decoration:none}section{margin:14px 0 0;padding:24px 28px;background:#fff;border:1px solid #d6ddd2;border-radius:15px}h1{font-size:clamp(1.9rem,5vw,2.8rem);line-height:1.25;margin:12px 0 10px}h2{font-size:1.18rem;line-height:1.45;margin:0 0 9px}p,ul,ol{margin:8px 0}li{margin:5px 0}main{padding-top:20px;padding-bottom:20px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0}.actions a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;border-radius:8px;padding:8px 15px;font-weight:bold;text-decoration:none;background:#134a40;color:#fff}.actions .secondary{background:#e6eee7;color:#194d41}.hero{border-color:#a6c9b6;background:#e5efdf}.muted,footer{font-size:.88rem;color:#4c635c}code{white-space:normal;overflow-wrap:anywhere;background:#eef3ec;padding:.12em .3em;border-radius:3px}footer{padding-bottom:24px}a:focus-visible{outline:3px solid #d77700;outline-offset:4px}@media(max-width:600px){main,nav,footer{padding-left:12px;padding-right:12px}section{padding:18px}ol,ul{padding-left:22px}}@media print{body,section,.hero{background:white}nav,.actions,footer{display:none}main{max-width:none}section{break-inside:avoid;border:none;padding:8px}}
-.guide-hero{display:grid;grid-template-columns:3fr 2fr;gap:1rem;align-items:center}.guide-hero figure{margin:0;position:relative}.guide-hero img{display:block;width:100%;height:155px;object-fit:cover;border-radius:10px}.guide-hero figcaption{position:absolute;bottom:4px;right:5px;background:#153d39e8;padding:0 .25rem;font-size:.72rem}.guide-hero figcaption a{color:white}.guide-tasks dt{font-weight:700;margin:1rem 0 .2rem}.guide-tasks dd{margin:0}.guide-tasks{margin:0}.guide-hero .actions a{white-space:normal}summary{cursor:pointer;font-weight:650;padding:.3rem 0}@media(max-width:550px){.guide-hero{grid-template-columns:1fr}.guide-hero img{height:132px}}
-</style></head><body><header><nav aria-label="导航"><a href="https://lures2019.github.io/">Zaydenの树屋</a><span aria-hidden="true">/</span><a href="https://lures2019.github.io/toolbox/">百宝箱</a><span aria-hidden="true">/</span><a href="../">矿安循迹</a></nav></header><main>
-<section class="hero guide-hero"><div><h1>第一次用，从这里开始</h1><p>想试试一张图片，直接打开工作台就行。手机和电脑都用同一个入口。</p><div class="actions"><a href="../">打开工作台 →</a><a class="secondary" href="#offline-kit">我要断网使用</a></div></div><figure><img src="../haul-truck.webp" width="1280" height="853" alt="煤矿采场中的大型运输卡车"><figcaption><a href="#haul-credit">露天煤矿作业实景 · 摄影署名</a></figcaption></figure></section>
-<section><h2>检测一张照片</h2><ol><li>点「检测一张图片」。首次联网时会自动下载默认模型，约 116 MB。等待期间可以选图。</li><li>点「运行检测」。选候选编号，就能单看这个框。暗图可以提亮预览，或展开「暗处看不清」单独检测提亮副本，对照原图核实。若认错，点「这个框有误」。</li><li>要交给安全员时，先确认图片来自驾驶室，再点「登记到待复核台账」。停车后对讲、耳部防护和一次张口都需要结合当时的任务判断。</li></ol></section>
-<section><h2>和同事交接</h2><p>电脑和手机分别点「工作组登录」，输入管理员分配的账号和密码。自己的设备可勾选「在此设备保持登录 210 天」。共用电脑可取消勾选，临时登录最长 12 小时。再次打开工作组可查看实际到期时间；到期后用原账号重新登录。登录后登记的工单、框号、处理经过和整改状态会出现在共同台账。登记时自动附上复核图，其他成员可在同一工单打开查看。旧工单若缺图，在工单详情选择登记时的原图即可。系统核对文件指纹后补上复核图，沿用原工单、候选框和处理记录。原始照片由持有人保管。未登录时，工单保存在当前设备。</p><p>从「统计看板」点日期、类别或状态可以找到对应工单。需要交班时从「安全员报告」导出。风险路径可搜“排土”“超速”或“对讲”，对照当班材料核查；列表没有的现场情况可选「其他」并写下要查的问题。</p></section>
-<section id="camera"><h2>在监控室接入固定摄像头</h2><p>USB 摄像头或系统可识别的采集卡可直接接入电脑。在「图像检测 → 实时摄像头」中选择设备，点「开始监测」并允许浏览器使用相机。仅取景时可点「复核当前帧」手动登记。需要无人值守留证时，先登录工作组并等模型就绪，填写车辆或机位编号，勾选「自动上传抓拍和短视频到工作组」，再开始监测。同类线索连续两次命中后，保留触发帧并录制触发后的约6秒无声片段。进入「复核与整改」，打开相应工单，点「查看摄像头留证」。可查看机位、检测框、模型与阈值、首次命中、抓拍、触发、实际录像起止及服务端接收时间，下载原始UTC时间线与文件指纹。工作组成员可回看。断网后最多暂存24条，原账号在同一浏览器联网打开工作台会自动补传。编码中断会明确标记；如果页面被强行关闭，下次重开可补传已落盘的抓拍。触发前画面需查现场录像机，机位和采集时间以设备填写和设备时钟为准。离开页面或锁屏会暂停。请让监控室页面保持前台。</p><details><summary>怎样像录像机一样按事件保存文件？</summary><p>监控室电脑使用支持选择目录的浏览器，登录后在「实时摄像头 → 自动保存到电脑文件夹」选择一次目标目录，开启自动留证并保持页面在前台。工作组收到事件后，本机会为每次触发单建一个子文件夹，保存 JPEG、实际录到的短视频、Excel 清单和校验记录。Excel 可查看实际机位、类别、时间、检测框和处置情况。</p><p>手机或另一台电脑可在「复核与整改 → 查看摄像头留证」下载同一事件的 ZIP。正常取到不同画面时最多有三张抓拍；画面静止、提前停止或录像失败时，按实际取得的附件归档。WebM 或 MP4 保留设备实际编码。</p></details><details><summary>已有网络摄像头或录像机，怎样接入？</summary><p>在能访问监控网的电脑安装 FFmpeg，解压下方电脑程序包。将终端切换到包目录，把录像机提供的只读 RTSP 地址放在当前终端的环境变量 <code>MINE_CAMERA_URL</code>。在 PowerShell 启动单路抓帧。</p><p><code>ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i "$env:MINE_CAMERA_URL" -an -vf "fps=2,scale=960:-2" -q:v 4 -f image2 -update 1 -atomic_writing 1 "$env:TEMP/mine-frame.jpg"</code></p><p>再开一个 PowerShell，执行 <code>python preview.py --fetch-model --port 8765 --camera-jpeg "$env:TEMP/mine-frame.jpg"</code>。在同一台电脑打开 <code>http://127.0.0.1:8765/</code>，画面来源选「本地监控接入服务」。桥接只取最近 5 秒内的帧。停止 FFmpeg 或断流后，界面会提示检查采集服务。</p></details></section>
-<section id="android"><h2>手机上怎么用？</h2><p>安卓 8.0 及以上可以安装「矿安循迹」，建议使用支持 WebAssembly SIMD 的新版浏览器。看到旧界面时，先保存正在填写的内容，关闭所有工作台页面及安卓客户端，再从桌面重开。安装后从桌面打开，首次联网加载约 116 MB 模型。收到系统提示时，可临时允许本次安装，完成后关闭安装授权。</p><div class="actions"><a href="../downloads/mine-console.apk" download>下载安卓安装包（APK）</a></div><p>停车后进入「图像检测」。相册选图通过系统选择器完成。拍一张照片可调用系统相机；连续监测则在页面内选择前置或后置镜头，并在浏览器提示时允许本次使用相机。返回其他页面、切到后台或点停止都会结束连续取景。电脑可选择系统识别的 USB 摄像头。</p><details><summary>安装、权限与本机记录</summary><p>安装包只打开本工作台官方 HTTPS 地址。支持可信网页活动的浏览器在验证网站和应用签名后以应用模式显示；其他浏览器可能显示地址栏。选图、拍照、下载、登录状态和本机台账由承载它的浏览器管理。更换浏览器或清理站点数据前，请先导出要保留的记录。相机授权可在该浏览器的网站设置里撤回。应用包名为 <code>io.github.lures2019.mineconsole</code>，签名可在<a href="https://lures2019.github.io/.well-known/assetlinks.json">官网关联文件</a>核对。</p></details></section>
-<section id="field-deployment"><h2>在驾驶室按班次监测</h2><p>驻车后固定镜头，先在不同座椅位置核对口部、双耳和操作区域是否在画面内，再用实际夜班照明复测。车载常驻程序可按全天或跨午夜的班次采集。普通 USB 摄像头可配合现有电脑试点，具备 Linux 和相应计算资源的车载设备可运行同一程序。</p><div class="actions"><a href="../downloads/mine-edge.zip" download>下载车载试点程序和报告助手</a></div><p>解压后打开 README；先用合成视频验收，再配机位、工作时段与工作组账号。试运行中核对丢流时间、补传、重启恢复和复核结论。在安卓端可随时查看和处理同一工作组的事件。</p><details><summary>安全员怎样做周报？</summary><ol><li>在「复核与整改」打开摄像头留证，逐类记录现场依据。按实际工况排除合规通话或识别错误。</li><li>用当班材料核实相关路径，填写后续安排。到「统计看板」选周和周内任一天，查看已确认事件、待审数和核实路径频次。</li><li>在原工单指定整改责任和期限，登记落实材料，再由安全员复验。报告保留统计截止时间，后补资料可重新生成。</li></ol><p>可在内网用 <code>python report_assistant.py summary.json --out 交班草稿.md</code> 生成交班草稿。初次体验可把输入文件换成包内的 <code>edge/example-summary.json</code>，它使用明确标记的合成数据。若本机已运行 Ollama，可追加 <code>--ollama 已安装的本地模型名</code> 排列跟进事项。安全员审核后分发。</p></details><details><summary>统计口径与开放材料</summary><p>一部设备在连续多帧中出现，可以合并为一起事件。一次事件可确认多类，一条已核实路径在同一事件最多计一次。时间按北京时间，周一开始；补审后报告可以重算。驾驶工时和镜头有效覆盖需要单独测量。</p><p><a href="https://github.com/lures2019/lures2019.github.io/tree/mine-models-20261202/Projects/mine_console">获取部署、统计和核查源码</a> · <a href="https://www.ilo.org/resource/other/code-practice-safety-and-health-opencast-mines">露天矿职业安全管理参考</a> · <a href="https://www.hse.gov.uk/leadership/plan-do-check-act/check.htm">安全管理复查方法</a></p></details></section><section id="offline-kit"><h2>没有网络时怎么用？</h2><p>用过网页版的设备，先联网点「设备状态与离线使用 → 准备离线检测组件」，再加载一次默认模型。断网重开并试一张图，确认这台设备已准备好。</p><p>如果仍显示旧页面，请在联网时打开工作台，关闭所有工作台网页和安卓客户端，再重新打开。请保留站点数据，清除后可能丢失本机台账。</p><p>需要在其他电脑上做本地部署，可以下载程序包。</p><div class="actions"><a href="../downloads/mine-console-web.zip" download>下载电脑离线包（ZIP）</a><a class="secondary" href="index.html" download="矿安循迹-使用说明.html">保存这份说明</a></div><details><summary>电脑解压后怎样启动？</summary><p>先解压 ZIP，在含 <code>index.html</code> 的目录打开终端。电脑安装了 Python 3.9 及以上版本时，运行 <code>python preview.py --port 8765</code>，再在同一电脑浏览器打开 <code>http://127.0.0.1:8765/</code>。本机需离线检测时，先联网运行 <code>python preview.py --fetch-model --port 8765</code>。它只访问本站模型目录，校验并保存每个分片，既有的完整分片会复用；中断后重跑同一命令即可。只准备权重可运行 <code>python preview.py --fetch-only</code>，完成后把解压目录整体复制到离线设备。使用说明位于 <code>guide/index.html</code>。普通文件双击方式无法提供完整的浏览器模块与本地存储环境。</p><p>在线地址和本机地址各自有独立台账。更换浏览器、清理站点数据或更换端口前，在原地址导出需要保留的内部记录。</p></details></section>
-<section id="model-download"><h2>切换识别模型</h2><p>进入「图像检测 → 识别模型」，选择后等到“已就绪”即可检测。首次使用只下载所选权重。默认模型使用改进的 RF-DETR-S。九模型横向对比与结构实验 A 各自保留原始权重和验证阈值。</p><details><summary>查看对比模型和工作阈值</summary><p>YOLOv8n 0.32、YOLOv10n 0.58、YOLO11n 0.74、YOLO26n 0.51、Faster R-CNN 0.93、RetinaNet 0.87、RT-DETR-L 0.20、D-FINE-S 0.64、RF-DETR-S（九模型对比）0.12。结构对照 A 为 0.47，默认改进模型为 0.21。同一张图可切换模型复核，登记时会记录实际使用的模型。</p><p>在电脑离线包内运行 <code>python preview.py --fetch-only --include-baseline --include-comparators</code> 可预取全部11套权重。四款 YOLO 和 RT-DETR-L 的权重及相应实现按 AGPL-3.0 公开。<a href="https://github.com/lures2019/lures2019.github.io/tree/mine-models-20261202">获取模型、对应源码和许可</a>。</p></details><details><summary>技术人员手动下载模型</summary><p>三块合计 116,021,395 字节。浏览器默认自动加载。手动为离线包准备时，三个文件均保存到解压目录中的 <code>model/</code>，保留原文件名，再执行 <code>python preview.py --fetch-only</code> 核验。每块与完整模型的指纹列在清单中。</p><p><a href="../model/manifest.json" download>模型清单</a> · <a href="https://lures2019.github.io/toolbox/mine-console/model/drivecue-1.bin" download>第1块（40 MiB）</a> · <a href="https://lures2019.github.io/toolbox/mine-console/model/drivecue-2.bin" download>第2块（40 MiB）</a> · <a href="https://lures2019.github.io/toolbox/mine-console/model/drivecue-3.bin" download>第3块（约31 MiB）</a></p></details></section><section><h2>安全员交班或留档</h2><p>在「统计看板」打开「安全员报告」。做月报时选日期，点打印后选“另存为 PDF”。换电脑交班时，导出完整备份，在另一台设备的同一种台账里恢复。工作组交接可直接在另一台设备登录查看。</p></section>
-<section id="gallery-guide"><h2>查看和分享公开图片</h2><p>首页点「查看公开图片」即可浏览。登录工作组后可提交一份已经获准公开、且遮挡人脸、车牌和企业标记的图片。系统会重新编码，进入发布队列，随后归档到公开仓库。网络和归档服务会影响出现时间。只有在这个入口确认发布的副本才会进入图库。</p><p><a href="../#public-gallery">查看公开图片</a></p></section><section id="haul-credit"><h2>矿卡作业摄影</h2><p>检测页和使用指南采用美国北安特洛普罗谢尔露天煤矿实景。图中为 CAT 797 矿用卡车和拉铲设备。© Peabody Energy, Inc.，2014年。本站将原图缩放、转为 WebP 并按屏幕裁切。<a href="https://commons.wikimedia.org/wiki/File:Coal_Haul_Truck_at_North_Antelope_Rochelle.png">查看原图</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0 许可</a></p></section><section id="photo-credit"><h2>首页夜景摄影</h2><p>© Anil Öztas，2023 年 6 月 24 日摄于德国汉巴赫露天褐煤矿。现场照记录了夜间排土设备和作业台阶。原作题名为 <i>Düren (DE), Tagebau Hambach, Absetzer -- 2023 -- 0442</i>。本页采用 1,280 × 853 缩略图，转换为 WebP，依屏幕裁切并在标题边缘叠加渐变。此照片衍生版继续按 CC BY-SA 4.0 共享。<a href="https://commons.wikimedia.org/wiki/File:D%C3%BCren_(DE),_Tagebau_Hambach,_Absetzer_--_2023_--_0442.jpg">原作页面</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">照片许可</a> · <a href="../mine-night.webp" download>下载本页照片</a></p></section><section><h2>运行库与许可</h2><p>统计看板使用 Apache ECharts 5.6.0。<a href="../vendor/LICENSE-echarts.txt">ECharts 许可</a> · <a href="../vendor/NOTICE-echarts.txt">版权声明</a>。图片检测使用 ONNX Runtime Web。随包保留 <a href="../vendor/LICENSE-onnxruntime.txt">MIT 许可证</a>和<a href="../vendor/ThirdPartyNotices-onnxruntime.txt">第三方声明</a>。默认检测模型基于 Roboflow 的 RF-DETR Small，经本项目改造、微调并转为 ONNX。公众可从本站取得此导出版本。上游许可与项目变动详见<a href="../model/LICENSE-RF-DETR.txt">Apache 2.0 许可证</a>和<a href="../model/NOTICE.txt">模型归属说明</a>。原始训练影像、企业记录及未发表稿件由各自权利人管理。</p></section></main><footer><a href="https://lures2019.github.io/toolbox/">← 返回百宝箱</a></footer></body></html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#173b34">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>使用与下载 · 矿安循迹</title>
+  <link rel="icon" href="../icon192.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18362f;
+      --text: #354a43;
+      --quiet: #56675e;
+      --link: #145f4c;
+      --line: #d2dbcf;
+      --paper: #fffef9;
+      --accent: #edd198;
+      --pad: clamp(18px, 4vw, 54px);
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: #f2f4ee;
+      color: var(--ink);
+    }
+    *, *::before, *::after {box-sizing: border-box}
+    body {margin: 0; font-size: 1rem; line-height: 1.7; overflow-wrap: anywhere}
+    a {color: var(--link); text-underline-offset: .22em; text-decoration-thickness: 1px}
+    a:hover {text-decoration-thickness: 2px}
+    a:focus-visible, summary:focus-visible {outline: 3px solid #bf7228; outline-offset: 3px}
+    .skip {position: absolute; z-index: 5; left: .6rem; top: .6rem; padding: .6rem 1rem; background: white; transform: translateY(-160%)}
+    .skip:focus {transform: none}
+    .shell {width: min(1220px, 100%); margin-inline: auto; padding-inline: var(--pad)}
+    .masthead {background: var(--paper); border-bottom: 1px solid var(--line)}
+    .masthead .shell, .footer .shell {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; column-gap: 1rem}
+    .masthead nav {display: flex; align-items: center; gap: .65rem}
+    .brand {display: inline-flex; align-items: center; gap: .65rem; color: var(--ink); font-weight: 750; font-size: 1.05rem; text-decoration: none}
+    .brand img {width: 32px; height: 32px; border-radius: 7px}
+    .masthead a, .footer a {display: inline-flex; align-items: center; min-height: 52px}
+    .masthead nav a, .back, .footer a {font-size: .89rem; color: var(--quiet); font-weight: 600; text-decoration: none}
+    .masthead a:hover, .footer a:hover {color: var(--link); text-decoration: underline}
+    .brand-split {width: 1px; height: 16px; background: var(--line)}
+    .hero {position: relative; isolation: isolate; overflow: hidden; background: #173b34; margin-block: clamp(14px,2.5vw,29px) clamp(16px,2.6vw,30px); border-radius: 14px; color: white}
+    .hero figure {position: absolute; inset: 0 0 0 43%; margin: 0; z-index: -2}
+    .hero img {width: 100%; height: 100%; object-fit: cover; object-position: 52% 60%; display: block}
+    .hero::before {content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#173b34 33%,rgba(23,59,52,.97) 42%,rgba(23,59,52,.55) 60%,rgba(23,59,52,.05) 82%)}
+    .hero .intro {max-width: 52%; padding: clamp(24px,3.5vw,42px)}
+    .hero h1 {font-size: clamp(2rem,4.2vw,3.45rem); letter-spacing: -.035em; line-height: 1.18; margin: 0 0 .55rem}
+    .hero p {font-size: clamp(.94rem,1.2vw,1.09rem); color: #eef3e9; margin: 0; text-wrap: pretty}
+    .hero .btn {margin-top: 1.25rem; background: var(--accent); color: #22392e; border-color: transparent}
+    .btn {display: inline-flex; justify-content: center; align-items: center; gap: .5em; min-height: 44px; padding: .48rem 1rem; background: #215246; color: white; border: 1px solid #215246; border-radius: 7px; font-size: .94rem; font-weight: 670; text-decoration: none}
+    .btn:hover {filter: brightness(.95)}
+    .btn.outline {background: transparent; color: var(--link); border-color: #a9bbae}
+    .actions {display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; margin: .9rem 0 .15rem}
+    .credit {position: absolute; right: 10px; bottom: 8px; z-index: 2; color: white; padding: 2px 7px; background: #18382ee6; border-radius: 3px; font-size: .75rem}
+    .layout {display: grid; grid-template-columns: minmax(155px,.29fr) minmax(0,1fr); align-items: start; column-gap: clamp(24px,4.5vw,68px); padding-bottom: 2.5rem}
+    .sidebar {position: sticky; top: .8rem; max-height: calc(100vh - 1.6rem); overflow-y: auto}
+    .sidebar h2 {font-size: 1.05rem; margin: 0 0 .6rem}
+    .toc-links {display: flex; flex-direction: column}
+    .toc-links a {padding: .46rem .7rem; border-inline-start: 2px solid var(--line); color: var(--text); font-weight: 550; font-size: .92rem; text-decoration: none; line-height: 1.5}
+    .toc-links a:hover, .toc-links a:focus-visible {color: var(--link); background: #e4ebe0; border-color: var(--link)}
+    .chapters {min-width: 0}
+    .chapter {padding: clamp(20px,2.65vw,32px); margin-bottom: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; scroll-margin-top: 15px}
+    .chapter:last-child {margin-bottom: 0}
+    h2 {font-size: clamp(1.22rem,2vw,1.6rem); line-height: 1.4; letter-spacing: -.02em; margin: 0 0 .5rem}
+    h3 {font-size: 1rem; margin: 1rem 0 .25rem}
+    p {margin: .35rem 0 .75rem; color: var(--text)}
+    .chapter > :last-child, details > :last-child, li > :last-child {margin-bottom: 0}
+    .steps {margin: .9rem 0 0; padding-left: 1.6rem}
+    .steps li {padding: 0 0 .6rem .22rem; color: var(--text)}
+    .steps li:last-child {padding-bottom: 0}
+    .steps li::marker {font-weight: 750; color: var(--link); font-variant-numeric: tabular-nums}
+    b, strong {color: var(--ink); font-weight: 670}
+    .note {margin-top: .9rem; background: #f1f4e9; border-left: 3px solid #789274; padding: .62rem .9rem; color: #3b5244; font-size: .94rem}
+    details {border-top: 1px solid var(--line); margin-top: .8rem}
+    summary {display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .6rem 0; min-height: 46px; cursor: pointer; font-weight: 660; list-style: none; color: var(--ink)}
+    summary::-webkit-details-marker {display: none}
+    summary::after {content: ""; flex: none; width: .48rem; height: .48rem; border-right: 1.6px solid currentColor; border-bottom: 1.6px solid currentColor; transform: rotate(45deg); margin: -.2rem .25rem 0 0}
+    details[open] > summary::after {transform: rotate(225deg); margin-top: .3rem}
+    details + details {margin-top: 0}
+    details[open] + details {margin-top: .8rem}
+    .small-menu {display: none}
+    .platforms {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .7rem; margin: .8rem 0}
+    .platforms div {background: #eff3eb; padding: .65rem .85rem; border-radius: 6px}
+    .platforms p {margin: .15rem 0 0; font-size: .94rem}
+    .model-grid {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 1.15rem; margin: .25rem 0 .8rem}
+    .model-grid div {display: flex; align-items: baseline; gap: .5rem; justify-content: space-between; padding: .3rem 0; border-bottom: 1px dashed var(--line)}
+    .model-grid dt {font-size: .91rem; color: var(--text)}
+    .model-grid dd {margin: 0; font-size: .93rem; color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums}
+    code {font: .88em/1.5 ui-monospace,Consolas,monospace; background: #edf0e7; color: #27483e; padding: .06em .24em; border-radius: 3px; overflow-wrap: anywhere}
+    pre {font-size: .92rem; background: #eff2ec; border-radius: 6px; margin: .4rem 0 .65rem; padding: .7rem .85rem; white-space: pre-wrap; overflow-wrap: anywhere}
+    pre code {padding: 0; background: none}
+    .footer {background: #e8ede4; border-top: 1px solid var(--line)}
+    .footer nav {display: flex; flex-wrap: wrap; column-gap: 1.2rem}
+    .footer span {font-size: .87rem; color: var(--quiet)}
+    @media(max-width:760px) {
+      :root {--pad: clamp(12px,4vw,22px)}
+      .masthead .shell {column-gap: .7rem}
+      .layout {display: block}
+      .sidebar {display: none}
+      .small-menu {display: block; margin: 0 0 .8rem; border: 1px solid #bbc9b8; border-radius: 8px; background: #e7eee2; padding: 0 1rem}
+      .small-menu .toc-links {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: .2rem 0 .6rem; gap: 2px}
+      .small-menu .toc-links a {min-height: 44px; display: flex; align-items: center; border: 0; padding: .35rem .3rem; text-decoration: underline; text-underline-offset: 4px}
+      .hero .intro {max-width: 67%}
+      .hero::before {background: linear-gradient(90deg,#173b34 15%,rgba(23,59,52,.96) 39%,rgba(23,59,52,.68) 65%,rgba(23,59,52,.12) 100%)}
+      .chapter {padding: clamp(16px,4.5vw,25px); margin-bottom: 10px; scroll-margin-top: 8px}
+      .actions .btn {margin: 0}
+    }
+    @media(max-width:460px) {
+      .masthead nav a:first-child, .brand-split {display: none}
+      .masthead nav a:last-child {display: inline-flex}
+      .hero {border-radius: 10px}
+      .hero .intro {max-width: 73%; padding: 22px 16px}
+      .hero .btn {margin-top: .85rem}
+      .hero figure {left: 38%}
+      .credit {right: 6px; bottom: 6px; padding: .2rem .35rem}
+      .platforms {grid-template-columns: 1fr; gap: .45rem}
+      .model-grid {grid-template-columns: 1fr}
+      .footer .shell {display: block}
+      .footer span {display: inline-block; padding-top: .75rem}
+    }
+    @media(max-height:500px) and (min-width:761px) {.sidebar {position: static; max-height: none}}
+    .desktop-label, .desktop-action {display: none}
+    @media(min-width:761px) {
+      .desktop-label {display: inline} .phone-label {display: none} .desktop-action {display: inline-flex}
+      .actions.only-web .apk-download {background: transparent; color: var(--link); border-color: #a9bbae}
+    }
+    .only-app {display: none}
+    html[data-android-app="true"] .only-web {display: none}
+    html[data-android-app="true"] .only-app {display: revert}
+    html[data-android-app="true"] .actions.only-app {display: flex}
+    @media print {
+      :root {background: #fff}
+      .masthead, .sidebar, .small-menu, .footer, .actions, .credit, .hero figure, .hero .btn, .skip {display: none}
+      .shell, .layout {display: block; width: auto; padding: 0}
+      .hero, .chapter {background: white; color: black; border: 0; margin: .5rem 0; padding: 0; border-radius: 0}
+      .hero .intro {max-width: none; padding: 0}
+      .hero::before, summary::after {display: none}
+      .hero p, .hero h1 {color: black}
+      h2,h3,summary {break-after: avoid}
+      details::details-content {display: contents; content-visibility: visible}
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#instructions">跳到操作步骤</a>
+  <header class="masthead"><div class="shell">
+    <a class="brand" href="../"><img src="../icon192.png" width="32" height="32" alt="">矿安循迹</a>
+    <nav aria-label="站点导航"><a href="https://lures2019.github.io/toolbox/">百宝箱</a><span class="brand-split" aria-hidden="true"></span><a href="../">返回工作台</a></nav>
+  </div></header>
+  <main class="shell">
+    <div class="hero">
+      <figure><img src="../haul-truck.webp" width="1280" height="853" fetchpriority="high" alt="北安特洛普罗谢尔露天煤矿作业面上的运输卡车"></figure>
+      <div class="intro"><h1>使用与下载</h1><p>从检测一张驾驶室照片，到留证、复核和交班。</p><a class="btn" href="../">进入工作台 <span aria-hidden="true">→</span></a></div>
+      <a class="credit" href="#haul-credit" aria-label="查看矿卡实景摄影署名">摄影署名</a>
+    </div>
+    <div class="layout">
+      <aside class="sidebar"><h2 id="contents">使用目录</h2><nav class="toc-links" aria-labelledby="contents">
+        <a href="#android"><span class="only-web"><span class="desktop-label">选择使用方式</span><span class="phone-label">安装安卓应用</span></span><span class="only-app">在手机上检测</span></a><a href="#first-photo">检测一张照片</a><a href="#camera">摄像头与自动留证</a><a href="#hand-off">工作组与交接</a><a href="#field-deployment">车载部署与班次</a><a href="#reports">复核、统计与报告</a><a href="#offline-kit">电脑离线使用</a><a href="#model-download">切换识别模型</a><a href="#gallery-guide">公开图库</a><a href="#credits">来源与许可</a>
+      </nav></aside>
+      <div class="chapters" id="instructions" tabindex="-1">
+        <details class="small-menu"><summary>查找操作步骤</summary><nav class="toc-links" aria-label="操作目录">
+          <a href="#android"><span class="only-web"><span class="desktop-label">选择使用方式</span><span class="phone-label">安装安卓应用</span></span><span class="only-app">在手机上检测</span></a><a href="#first-photo">检测一张照片</a><a href="#camera">摄像头与自动留证</a><a href="#hand-off">工作组与交接</a><a href="#field-deployment">车载部署与班次</a><a href="#reports">复核、统计与报告</a><a href="#offline-kit">电脑离线使用</a><a href="#model-download">切换识别模型</a><a href="#gallery-guide">公开图库</a><a href="#credits">来源与许可</a>
+        </nav></details>
+        <section class="chapter" id="android"><h2><span class="only-web"><span class="desktop-label">选择使用方式</span><span class="phone-label">安装安卓应用</span></span><span class="only-app">在手机上检测</span></h2>
+          <p class="only-web"><span class="desktop-label">电脑可直接进入工作台，需要断网时可下载电脑离线包。安卓手机可安装独立客户端，从桌面图标进入。</span><span class="phone-label">安卓 8.0 及以上可安装。新版从桌面图标直接进入工作台。</span>安卓应用首次断网也能阅读内置指南、查看本机台账。检测前需联网下载所选模型，工作组同步也需要网络。</p>
+          <p class="only-app">停车后可从相册选图，也可拍摄驾驶室照片。首次检测先联网加载模型；拍照或实时取景时按提示允许使用相机。</p>
+          <div class="actions only-app"><a class="btn" href="../#detect">检测一张照片</a><a class="btn outline" href="../#cameraPanel">打开摄像头</a></div>
+          <div class="actions only-web"><a class="btn desktop-action" href="../">打开网页版</a><a class="btn outline desktop-action" href="#offline-kit">使用电脑离线包</a><a class="btn apk-download" href="../downloads/mine-console.apk?v=2.0" download="mine-console.apk">下载安卓安装包（APK）</a><a class="btn outline phone-label" href="#offline-kit">使用电脑离线包</a></div>
+          <details><summary>已有旧版，怎样保留记录？</summary><p>先在旧版使用的浏览器里确认工作组已同步，并从「安全员报告」导出需要保留的本机台账。下载并打开新版 APK，选择更新。新版使用原包名和签名，可覆盖安装。</p><p>首次打开新版要重新登录工作组。登录后可查看已同步的记录；仅存在原浏览器的台账和模型缓存各自独立。需要带入的本机工单，可先退出新版工作组，在「安全员报告」恢复到本机台账，然后再登录。完整报告保留工单结构，原始照片和视频请单独保存。模型在应用内首次检测时下载。</p></details>
+          <details><summary>下载的报告、图片和录像在哪里？</summary><p>在安卓应用内点下载，安卓 10 及以上点「保存到下载」，默认保存到「下载/矿安循迹」。打开手机文件管理器，在「下载」中找到「矿安循迹」文件夹。要换目录，在保存时点「选择其他位置」。</p><p>安卓 8 和 9 会直接打开系统文件选择器。选择可写的文件夹并确认保存，再到该位置查看文件。</p></details>
+          <details><summary>安装、选图或打开相机时提示授权</summary><p>系统提示时，可为此次下载来源临时开启安装权限，结束后关闭。停车后，使用「选择图片」从系统文件选择器选图，「停车后拍照」调用系统相机。实时监测在应用中选择前后镜头，按提示允许相机权限。</p><p class="only-app">工作台、指南和推理组件已随应用安装。需要重新下载安装包时，可<a href="../downloads/mine-console.apk?v=2.0" download="mine-console.apk">保存安卓安装包</a>。</p><p>相机权限可在系统设置的「应用 → 矿安循迹 → 权限」中管理。遇到模型无法加载，先更新 Android System WebView，并检查联网状态和设备是否支持 WebAssembly SIMD。<a href="https://lures2019.github.io/.well-known/assetlinks.json">查看官方签名指纹</a>。</p></details>
+        </section>
+        <section class="chapter" id="first-photo"><h2>检测一张照片</h2>
+          <ol class="steps"><li><strong>选图。</strong>进入工作台，点「检测一张图片」。首次联网会加载约 116 MB 的默认模型，等待期间可以先选图。</li><li><strong>核对候选框。</strong>点「运行检测」，选择候选编号可单看该框。遇到背光或夜景，可展开「暗处看不清，提亮后再测一次」，对照原图和提亮副本。误检可点「这个框有误」。</li><li><strong>登记复核。</strong>确认图片来自驾驶室。已登录时点「登记并同步到工作组」，未登录时可点「登记到本机台账」。停车对讲、使用耳部防护或短暂张口，应结合当班任务判断。</li></ol>
+        </section>
+        <section class="chapter" id="camera"><h2>摄像头与自动留证</h2>
+          <div class="platforms"><div><strong>监控室电脑</strong><p>接入 USB 摄像头或采集卡，在「图像检测 → 实时摄像头」选择对应设备并允许使用相机。</p></div><div><strong>安卓应用</strong><p>停车后固定手机，选择前置或后置镜头。连续监测期间让工作台留在前台并保持亮屏。</p></div></div>
+          <ol class="steps"><li>登录工作组，等模型就绪，填写车辆或机位编号，勾选「自动上传抓拍和短视频到工作组」，再点「开始监测」。仅手动取证时可点「复核当前帧」。</li><li>同类线索连续两次命中后会触发一次事件，保存抓拍并录制触发后约 6 秒的无声视频。</li><li>在「复核与整改」打开工单，点「查看摄像头留证」。这里可回看机位、检测框、模型、阈值、采集和服务端接收时间。</li></ol>
+          <details><summary>保存每次事件的截图、录像和清单</summary><p>在支持目录授权的电脑浏览器中，到「实时摄像头 → 自动保存到电脑文件夹」选目标目录。工作组接收事件后，电脑为每次触发单建一份文件夹，包含实际取得的 JPEG、录像、Excel 清单和校验记录。</p><p>手机或另一台电脑可在工单内下载事件 ZIP。正常取得多个阶段画面时最多三张抓拍，视频按实际编码保留为 MP4 或 WebM。清单含首次命中、触发、抓拍与实际录像起止时间，还可下载 UTC 时间线和文件指纹。</p></details>
+          <details><summary>断网、静止或录像中断后怎样查证？</summary><p>断网时最多暂存 24 条。用原账号在同一应用或浏览器重新打开工作台，联网后自动补传。若编码中断，记录会标记异常；强行退出后，下次重开可补传已落盘的抓拍。画面静止或提前停止时，以实际归档的附件为准。</p><p>触发前画面要向现场录像机调阅。开始值班前核对设备时钟和填写的机位。切页、锁屏或系统回收会中断采集，连续值守可使用下方车载程序。</p></details>
+          <details><summary>接入已有 RTSP 网络摄像头或录像机</summary><p>在能访问监控网的电脑安装 FFmpeg，解压<a href="#offline-kit">电脑离线包</a>。把已授权的只读 RTSP 地址放入当前 PowerShell 的环境变量 <code>MINE_CAMERA_URL</code>，启动单路抓帧。</p><pre><code>ffmpeg -hide_banner -loglevel error -rtsp_transport tcp -i "$env:MINE_CAMERA_URL" -an -vf "fps=2,scale=960:-2" -q:v 4 -f image2 -update 1 -atomic_writing 1 "$env:TEMP/mine-frame.jpg"</code></pre><p>再开一个 PowerShell，在解压目录运行以下命令。</p><pre><code>python preview.py --fetch-model --port 8765 --camera-jpeg "$env:TEMP/mine-frame.jpg"</code></pre><p>本机浏览器打开 <code>http://127.0.0.1:8765/</code>，画面来源选「本地监控接入服务」。桥接只读取最近 5 秒内的帧；如果提示断流，检查采集服务。</p></details>
+        </section>
+        <section class="chapter" id="hand-off"><h2>工作组与交接</h2>
+          <p>在电脑和手机分别点「工作组登录」，使用管理员分配的账号。已登录时登记的复核图、工单、框号和整改进度会同步到工作组；同事可在另一台设备打开同一工单处理。</p>
+          <details><summary>登录能保持多久？</summary><p>个人设备可勾选「在此设备保持登录 210 天」。共用电脑取消勾选后，临时登录最长 12 小时。在工作组面板查看实际到期时间，到期后用原账号重新登录。</p></details>
+          <details><summary>另一台设备找不到记录或复核图</summary><p>先核对两端所用工作组及同步状态。未登录时登记的工单保存在当前设备。旧工单缺图时可在详情选择登记时的原图，系统核对指纹后补上复核图，沿用原有候选框和处理记录。原始照片由持有人保管。</p></details>
+        </section>
+        <section class="chapter" id="field-deployment"><h2>车载部署与班次</h2>
+          <p>需要按班次或全天连续监测时，可用普通 USB 摄像头配合现有电脑试点，也可在具备 Linux 环境和相应算力的车载设备上运行常驻程序。</p>
+          <ol class="steps"><li>驻车后固定镜头，在不同座椅位置检查口部、双耳和操作区域，再用夜班照明复测。</li><li>解压车载程序，打开 README。先用合成视频验收，再配置真实机位、班次时间和工作组账号。支持跨午夜班次。</li><li>试运行中核对丢流时段、重连补传和重启恢复。安全员可在安卓应用或电脑工作台复核同一批事件。</li></ol>
+          <div class="actions"><a class="btn" href="../downloads/mine-edge.zip" download>下载车载试点程序和报告助手</a></div>
+        </section>
+        <section class="chapter" id="reports"><h2>复核、统计与报告</h2>
+          <ol class="steps"><li><strong>复核事件。</strong>在「复核与整改」核对摄像头留证，分别记录每一类线索的判断及依据，排除合规操作或误检。</li><li><strong>核实路径。</strong>可搜“排土”“超速”或“对讲”，对照当班材料选择路径。遇到其他情形可选「其他」，写下核查方向。登记整改责任和期限，落实后由安全员复验。</li><li><strong>选择周期。</strong>在「统计看板」按日、周、月、季度或年查看已确认的事件数、待审数和已核实路径频次。进入「安全员报告 → 班组事件报告」可导出本期汇总。</li></ol>
+          <details><summary>怎样读懂数字和时间？</summary><p>同一目标连续出现多帧，可合并为一起事件。一起事件可确认多类；同一条已核实路径在该事件中最多计一次。统计采用北京时间，周一开始。报告保留统计截止时间，补审后可重算。驾驶工时和镜头有效覆盖需要单独测量。</p></details>
+          <details><summary>交班、备份和生成报告草稿</summary><p>单看图片工单时可按日期、类别或状态查找记录。在「安全员报告」中生成期间报告，打印时可选保存 PDF。换设备前可导出完整工作报告，目标设备退出工作组后可恢复到本机台账。</p><p>要生成交班草稿，在内网用车载包内的报告助手读取导出的班组汇总 JSON。</p><pre><code>python report_assistant.py summary.json --out 交班草稿.md</code></pre><p>初次体验可将输入换成 <code>edge/example-summary.json</code>，它使用合成数据。若本机已运行 Ollama，可追加 <code>--ollama 已安装的本地模型名</code> 排列跟进事项，安全员审核后分发。</p></details>
+        </section>
+        <section class="chapter" id="offline-kit"><h2>电脑离线使用</h2>
+          <p>在电脑浏览器中联网打开工作台，点「设备状态与离线使用 → 准备离线检测组件」，再加载一次需要的模型。断网后重开工作台，检测一张照片确认准备成功。</p>
+          <div class="actions"><a class="btn" href="../downloads/mine-console-web.zip" download>下载电脑离线包（ZIP）</a><a class="btn outline" href="index.html" download="矿安循迹-使用说明.html">保存这份说明</a></div>
+          <details><summary>电脑解压后怎样启动？</summary><p>先解压 ZIP，在含 <code>index.html</code> 的目录打开终端。电脑需安装 Python 3.9 或更高版本。首次可联网启动并准备默认模型。</p><pre><code>python preview.py --fetch-model --port 8765</code></pre><p>在同一电脑浏览器打开 <code>http://127.0.0.1:8765/</code>。后续启动使用 <code>python preview.py --port 8765</code>。只准备权重时用 <code>python preview.py --fetch-only</code>，它会校验并复用已下载的完整分片，中断后可重跑，再整体复制到离线设备。说明位于 <code>guide/index.html</code>。</p></details>
+          <details><summary>更新界面或更换设备</summary><p>看到旧界面时，先保存未提交的内容，联网关闭工作台，再重新打开。在线地址和本机地址各自保存台账。更换浏览器、清除站点数据、换端口或卸载应用前，先在原设备导出需要的记录。</p></details>
+        </section>
+        <section class="chapter" id="model-download"><h2>切换识别模型</h2>
+          <p>进入「图像检测 → 识别模型」，选取需要的模型，等到显示“已就绪”即可检测。首次使用只下载所选权重，登记时会记录实际模型与阈值。</p>
+          <details><summary>查看各模型的默认工作阈值</summary><dl class="model-grid"><div><dt>默认模型（改进 RF-DETR-S）</dt><dd>0.21</dd></div><div><dt>RF-DETR-S（结构对照 A）</dt><dd>0.47</dd></div><div><dt>YOLOv8n</dt><dd>0.32</dd></div><div><dt>YOLOv10n</dt><dd>0.58</dd></div><div><dt>YOLO11n</dt><dd>0.74</dd></div><div><dt>YOLO26n</dt><dd>0.51</dd></div><div><dt>Faster R-CNN</dt><dd>0.93</dd></div><div><dt>RetinaNet</dt><dd>0.87</dd></div><div><dt>RT-DETR-L</dt><dd>0.20</dd></div><div><dt>D-FINE-S</dt><dd>0.64</dd></div><div><dt>RF-DETR-S（九模型对比）</dt><dd>0.12</dd></div></dl><p>在电脑离线包中可一次预取全部 11 套权重。</p><pre><code>python preview.py --fetch-only --include-baseline --include-comparators</code></pre><p>四款 YOLO 和 RT-DETR-L 的权重及相应实现按 AGPL-3.0 公开。<a href="https://github.com/lures2019/lures2019.github.io/tree/mine-models-20261202">获取对应源码和许可</a>。</p></details>
+          <details><summary>手动准备默认模型</summary><p>三块合计 116,021,395 字节。手动下载时，保留原文件名并放入离线包的 <code>model/</code>，再运行 <code>python preview.py --fetch-only</code> 核验各分片和整体指纹。</p><p><a href="../model/manifest.json" download>模型清单</a> · <a href="https://lures2019.github.io/toolbox/mine-console/model/drivecue-1.bin" download>第 1 块（40 MiB）</a> · <a href="https://lures2019.github.io/toolbox/mine-console/model/drivecue-2.bin" download>第 2 块（40 MiB）</a> · <a href="https://lures2019.github.io/toolbox/mine-console/model/drivecue-3.bin" download>第 3 块（约 31 MiB）</a></p></details>
+        </section>
+        <section class="chapter" id="gallery-guide"><h2>公开图库</h2><p>首页点「查看公开图片」即可浏览。登录工作组后，已取得公开授权的图片可单独提交。先遮挡人脸、车牌和企业标识，发布队列完成归档后，公开图库才会显示这份副本。</p><a href="../#public-gallery">查看公开图片 →</a></section>
+        <section class="chapter" id="credits"><h2>来源与许可</h2>
+          <details id="haul-credit"><summary>矿卡作业摄影</summary><p>© Peabody Energy, Inc.，2014 年。美国北安特洛普罗谢尔露天煤矿实景，图中为 CAT 797 矿用卡车和拉铲设备。本站缩放原图、转为 WebP 并按屏幕裁切。<a href="https://commons.wikimedia.org/wiki/File:Coal_Haul_Truck_at_North_Antelope_Rochelle.png">查看原图</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0 许可</a>。</p></details>
+          <details id="photo-credit"><summary>首页夜景摄影</summary><p>© Anil Öztas，2023 年 6 月 24 日摄于德国汉巴赫露天褐煤矿。原作 <i>Düren (DE), Tagebau Hambach, Absetzer -- 2023 -- 0442</i>。本站采用 1,280 × 853 缩略图，转为 WebP，按屏幕裁切并叠加渐变。衍生版继续按 CC BY-SA 4.0 共享。<a href="https://commons.wikimedia.org/wiki/File:D%C3%BCren_(DE),_Tagebau_Hambach,_Absetzer_--_2023_--_0442.jpg">原作页面</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">照片许可</a> · <a href="../mine-night.webp" download>下载照片</a>。</p></details>
+          <details><summary>模型、运行库与安全管理参考</summary><p>统计图表采用 Apache ECharts 5.6.0。<a href="../vendor/LICENSE-echarts.txt">ECharts 许可</a> · <a href="../vendor/NOTICE-echarts.txt">版权声明</a>。推理使用 ONNX Runtime Web。<a href="../vendor/LICENSE-onnxruntime.txt">MIT 许可证</a> · <a href="../vendor/ThirdPartyNotices-onnxruntime.txt">第三方声明</a>。</p><p>默认模型基于 Roboflow 的 RF-DETR Small，经改造、微调并导出为 ONNX。<a href="../model/LICENSE-RF-DETR.txt">Apache 2.0 许可证</a> · <a href="../model/NOTICE.txt">模型归属说明</a>。原始训练影像、企业记录及未发表稿件由各自权利人管理。</p><p><a href="https://github.com/lures2019/lures2019.github.io/tree/mine-models-20261202/Projects/mine_console">部署、统计和核查源码</a> · <a href="https://www.ilo.org/resource/other/code-practice-safety-and-health-opencast-mines">露天矿职业安全管理参考</a> · <a href="https://www.hse.gov.uk/leadership/plan-do-check-act/check.htm">安全管理复查方法</a>。</p></details>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="footer"><div class="shell"><span>矿安循迹 · 露天矿运输安全</span><nav aria-label="页脚"><a href="#top">回到顶部 ↑</a><a href="../">返回工作台</a><a href="https://lures2019.github.io/">Zaydenの树屋</a></nav></div></footer>
+</body>
+</html>
