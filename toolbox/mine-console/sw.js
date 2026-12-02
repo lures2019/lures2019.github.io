@@ -1,5 +1,5 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261202-r10";
+const CACHE = PREFIX+"20261202-r11";
 const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
 shell.push("./field-routes-data.js","./field-routes.js");
@@ -17,9 +17,9 @@ self.addEventListener("message",event=>{
 self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(shell.map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"}))))));
 self.addEventListener("activate", event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
- // r9 shipped the same runtime bytes. Carry forward any components prepared for offline use.
- const previous=PREFIX+"20261202-r9";
- if(keys.includes(previous)){
+ // Both previous releases shipped these exact runtime files.
+ const previous=[PREFIX+"20261202-r10",PREFIX+"20261202-r9"].find(k=>keys.includes(k));
+ if(previous){
   const from=await caches.open(previous), to=await caches.open(CACHE);
   for(const path of runtime){
    const req=new Request(new URL(path,self.registration.scope));

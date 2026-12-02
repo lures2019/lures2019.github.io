@@ -19,7 +19,7 @@ function date(v){return new Date(v).toLocaleString("zh-CN",{hour12:false})}
 function modeLabel(){return db.account()?"工作组台账":"本机台账"}
 function displayModel(value){const [name,sha]=(value||"").split(" @");return detectorCatalog.find(entry=>entry.sha256===sha)?.label||name||"尚未加载";}
 function equipment(){return {platform:"矿安循迹 / 1.0",workspace:mode,storage:db.account()?"工作组":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"核对原图和当班记录。证据不足时，标为「待补证」。",network:navigator.onLine?"浏览器报告联网":"浏览器报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
-function showEquipment(){const a=equipment();$("equipment").replaceChildren(...[["推理端",a.runtime],["检测器",a.model],["输入规格",a.geometry],["工作阈值",a.threshold??"加载后显示"],["如何复核",a.profile],["记录保存位置",a.storage]].map(([k,v])=>{const x=el("div");x.append(el("small",k),el("b",String(v)));return x}))}
+function showEquipment(){const a=equipment();$("equipment").replaceChildren(...[["推理端",a.runtime],["检测器",a.model],["输入规格",a.geometry],["工作阈值（随模型固定）",a.threshold??"加载后显示"],["如何复核",a.profile],["记录保存位置",a.storage]].map(([k,v])=>{const x=el("div");x.append(el("small",k),el("b",String(v)));return x}))}
 when("exportEquipment","click",()=>download("矿安循迹-本机配置.json",equipment()));
 when("offline","click",async()=>{const target=$("offlineState");if(!("serviceWorker" in navigator)){target.textContent="当前环境不支持离线缓存，请使用本机解压版。";return}
  $("offline").disabled=true;target.textContent="正在准备离线计算组件…";try{const reg=await navigator.serviceWorker.getRegistration("./");if(!reg?.active)throw Error("请稍候刷新，再准备离线组件。");const channel=new MessageChannel();
@@ -515,7 +515,7 @@ function reflectWorkspace(){
  $("overviewWorkspace").textContent=member?"查看工作组动态":"连接工作组";
  $("workspaceIntro").textContent=member?"电脑与手机使用同一份工单。": "登录后在电脑和手机查看同一批记录。";
  $("workspaceStatus").textContent=member?
-   "已登录 · "+(member.role==="safety"?"安全员":"驾驶员")+"。已登记的工单和处置同步，原照片留在设备，可自选随工单分享缩略图。":
+   "已登录 · "+(member.role==="safety"?"安全员":"驾驶员")+"。本次登录有效至 "+date(db.expiresAt())+"。":
    "登录后可同步已登记工单和处置消息。离线时可使用本机台账。";
  $("publicationPanel").hidden=true;
 }
@@ -554,7 +554,7 @@ when("closeWorkspace","click",()=>$("workspaceDialog").close());
 when("workspaceLogin","submit",async(event)=>{
  event.preventDefault();$("workspaceSignIn").disabled=true;
  try{
-   await db.signIn($("workspaceUser").value.trim(),$("workspacePassword").value);
+   await db.signIn($("workspaceUser").value.trim(),$("workspacePassword").value,$("workspaceRemember").checked);
    await workspaceChanged();$("workspaceDialog").close();
  }catch(e){$("workspaceStatus").textContent=e.message;}
  finally{$("workspacePassword").value="";$("workspaceSignIn").disabled=false}
@@ -581,6 +581,7 @@ when("publicationSubmit","click",async()=>{
  }catch(e){status.textContent=e.message}finally{image?.close();button.disabled=false}
 });
 window.addEventListener("mine-session-expired",()=>perform(workspaceChanged));
+window.addEventListener("mine-session-changed",()=>perform(workspaceChanged));
 setInterval(()=>{if(db.account()&&!document.hidden&&!inputsLocked&&["overview","analytics"].includes(tab))refresh().catch(()=>{});},15000);
 window.addEventListener("focus",()=>{if(!inputsLocked&&["overview","analytics"].includes(tab))perform(refresh)});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});

@@ -3,43 +3,75 @@ export * from "./store.js";
 const cloud="https://mine-console-workspace.vault-cloud.workers.dev";
 const base=["127.0.0.1","localhost"].includes(location.hostname)&&new URLSearchParams(location.search).get("site")==="local"?"":cloud;
 const key="mine-work-session";
+const deviceKey=key+":device:"+base;
 let session;
 export const account=()=>session?.account;
-function set(value){
-  session=value;
-  try{if(value)sessionStorage.setItem(key,JSON.stringify({...value,base}));else sessionStorage.removeItem(key);}catch{}
+export const expiresAt=()=>session?.expires;
+function validSaved(raw){
+  const value=JSON.parse(raw);
+  return value?.base===base && value.expires>Date.now() && value.account ? value : null;
+}
+function forget(value){
+  if(session!==value)return;
+  session=null;
+  try{
+    if(value?.binding){
+      if(JSON.parse(localStorage.getItem(deviceKey))?.binding===value.binding)localStorage.removeItem(deviceKey);
+    }else sessionStorage.removeItem(key);
+  }catch{}
 }
 try{
-  const saved=JSON.parse(sessionStorage.getItem(key));
-  if(saved?.base===base&&saved.expires>Date.now())session=saved;
+  session=validSaved(sessionStorage.getItem(key)) || validSaved(localStorage.getItem(deviceKey));
 }catch{}
-async function request(path,{method="GET",data,photo,authenticated=true,binary=false}={}){
-  const sent=session;
+window.addEventListener("storage",event=>{
+  if((event.key!==deviceKey&&event.key!==null)||session?.token)return;
+  const next=validSaved(localStorage.getItem(deviceKey));
+  if(next?.binding===session?.binding)return;
+  session=next;
+  window.dispatchEvent(new Event("mine-session-changed"));
+});
+async function request(path,{method="GET",data,photo,authenticated=true,binary=false,identity=session,deviceLogin=false}={}){
+  const sent=authenticated?identity:null;
   const headers={};
-  if(authenticated&&sent)headers.Authorization="Bearer "+sent.token;
+  if(sent?.token)headers.Authorization="Bearer "+sent.token;
+  if(sent?.binding)headers["X-Work-Session"]=sent.binding;
   if(data)headers["Content-Type"]="application/json";
   if(photo){headers["Content-Type"]="image/jpeg";headers["X-Approved-Public"]="yes";}
   let response;
   try{
-    response=await fetch(base+"/api/"+path,{method,headers,body:photo??(data?JSON.stringify(data):undefined),cache:"no-store",signal:AbortSignal.timeout(14000)});
+    response=await fetch(base+"/api/"+path,{method,headers,credentials:sent?.binding||deviceLogin?"include":"omit",body:photo??(data?JSON.stringify(data):undefined),cache:"no-store",signal:AbortSignal.timeout(14000)});
   }catch{throw Error("工作组暂时无法连接。请检查网络后重试。");}
   if(binary&&response.ok&&response.headers.get("Content-Type")?.startsWith("image/jpeg"))return response.blob();
   let result;
   try{result=await response.json();}catch{throw Error("这台服务器暂未开通工作组。");}
   if(!response.ok){
-    if(response.status===401&&authenticated&&sent===session){set(null);window.dispatchEvent(new Event("mine-session-expired"));}
+    if(response.status===401&&sent&&sent===session){forget(sent);window.dispatchEvent(new Event("mine-session-expired"));}
     throw Error(result.error||"工作组暂时不可用。");
   }
   return result;
 }
 export const service=()=>request("health",{authenticated:false});
-export async function signIn(username,password){
-  const value=await request("login",{method:"POST",data:{username,password},authenticated:false});
-  set(value);return account();
+export async function signIn(username,password,rememberDevice=false){
+  const value=await request("login",{method:"POST",data:{username,password,rememberDevice},authenticated:false,deviceLogin:rememberDevice});
+  if(rememberDevice){
+    if(!value.binding)throw Error("服务正在更新，请稍后重试。");
+    try{
+      await request("session",{identity:value});
+      localStorage.setItem(deviceKey,JSON.stringify({base,account:value.account,expires:value.expires,binding:value.binding}));
+    }catch{
+      await request("logout",{method:"POST",data:{},identity:value}).catch(()=>{});
+      throw Error("未能保留本机登录。请确认网络可用，或取消勾选后临时登录。");
+    }
+    try{sessionStorage.removeItem(key);}catch{}
+  }else{
+    try{sessionStorage.setItem(key,JSON.stringify({...value,base}));}catch{}
+  }
+  session=value;return account();
 }
 export async function signOut(){
   if(!session)return;
-  try{await request("logout",{method:"POST",data:{}});}finally{set(null);}
+  const sent=session;
+  try{await request("logout",{method:"POST",data:{}});}finally{forget(sent);}
 }
 export const privatePreview=id=>request("cases/"+id+"/preview",{binary:true});
 export const activity=()=>request("activity");
