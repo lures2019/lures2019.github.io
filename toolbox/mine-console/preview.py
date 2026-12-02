@@ -2,13 +2,17 @@
 import argparse
 import hashlib
 import json
+import math
 import os
+import sys
+import threading
 import tempfile
 import time
 import shutil
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -89,6 +93,11 @@ def fetch_model(folder="model"):
         raise ValueError("Assembled model does not match the registered export")
     print(f"All {sum(sizes):,} bytes verified. ONNX SHA-256: {graph}", flush=True)
 
+class PreviewServer(ThreadingHTTPServer):
+    # Each browser opens several connections for modules, charts and model fragments.
+    request_queue_size = 64
+
+
 class Handler(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs":"text/javascript", ".js":"text/javascript",
                       ".wasm":"application/wasm", ".webmanifest":"application/manifest+json"}
@@ -96,6 +105,80 @@ class Handler(SimpleHTTPRequestHandler):
     def list_directory(self, path):
         self.send_error(404)
         return None
+
+    def camera_origin_ok(self):
+        port = self.server.server_port
+        host = self.headers.get("Host", "").lower()
+        allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+        if port == 80:
+            allowed.update({"127.0.0.1", "localhost"})
+        origin = self.headers.get("Origin")
+        return (host in allowed and self.headers.get("Sec-Fetch-Site") == "same-origin"
+                and (origin is None or origin == "http://" + host))
+
+    def camera_json(self, status, data):
+        body = json.dumps(data, allow_nan=False, separators=(",", ":")).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "private, no-store")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_request(self, code="-", size="-"):
+        # A healthy camera makes many calls during a shift.
+        if code == 200 and self.path.partition("?")[0] == "/api/camera-infer":
+            return
+        super().log_request(code, size)
+
+    def do_POST(self):
+        url = urlsplit(self.path)
+        if url.path != "/api/camera-infer":
+            self.send_error(404)
+            return
+        if not self.camera_origin_ok():
+            return self.camera_json(403, {"error": "same_origin_required"})
+        if self.server.camera_engine is None:
+            return self.camera_json(503, {"available": False})
+        try:
+            query = parse_qs(url.query, strict_parsing=True, keep_blank_values=True, max_num_fields=1)
+            if set(query) - {"threshold"}:
+                raise ValueError()
+            threshold = float(query.get("threshold", [".21"])[0])
+            if not math.isfinite(threshold) or not 0 <= threshold <= 1:
+                raise ValueError()
+        except ValueError:
+            return self.camera_json(400, {"error": "invalid_threshold"})
+        if self.headers.get_content_type() != "application/octet-stream":
+            return self.camera_json(415, {"error": "expected_uint8_tensor"})
+        expected_bytes = 3 * 640 * 640
+        if self.headers.get_all("Content-Length") != [str(expected_bytes)] or self.headers.get("Transfer-Encoding"):
+            return self.camera_json(400, {"error": "invalid_tensor_size"})
+        if not self.server.camera_lock.acquire(blocking=False):
+            return self.camera_json(429, {"error": "camera_engine_busy"})
+        try:
+            self.connection.settimeout(5)
+            payload = self.rfile.read(expected_bytes)
+            if len(payload) != expected_bytes:
+                return self.camera_json(400, {"error": "incomplete_tensor"})
+            import numpy as np
+            rgb = np.frombuffer(payload, dtype=np.uint8).reshape(1, 3, 640, 640)
+            engine = self.server.camera_engine
+            start = time.perf_counter()
+            detections = engine.detect(rgb, threshold)
+            elapsed = round((time.perf_counter() - start) * 1000, 2)
+        except (TimeoutError, ConnectionError):
+            self.close_connection = True
+            return
+        except Exception as exc:
+            self.log_error("Native camera run failed (%s)", type(exc).__name__)
+            return self.camera_json(503, {"error": "native_camera_run_failed"})
+        finally:
+            self.server.camera_lock.release()
+        return self.camera_json(200, {"backend": engine.backend, "modelSha256": GRAPH_SHA,
+                                      "threshold": threshold, "elapsedMs": elapsed, "detections": detections})
 
     def send_head(self):
         # Neither the APK nor the ZIP itself is nested in the desktop kit.
@@ -111,6 +194,14 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
+        if path == "/api/camera-engine":
+            if not self.camera_origin_ok():
+                return self.camera_json(403, {"error": "same_origin_required"})
+            engine = self.server.camera_engine
+            if engine is None:
+                return self.camera_json(200, {"available": False})
+            return self.camera_json(200, {"available": True, "backend": engine.backend,
+                                          "modelSha256": GRAPH_SHA, "threshold": .21})
         if path.startswith("/local-model/") or path == "/api/camera-frame":
             if self.headers.get("Host", "").partition(":")[0].lower() not in {"localhost", "127.0.0.1"}:
                 self.send_error(403)
@@ -167,6 +258,9 @@ if __name__ == "__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--port", default=18765, type=int)
     parser.add_argument("--camera-jpeg", type=Path, help="Loopback-only JPEG from your monitor's frame bridge.")
+    parser.add_argument("--camera-engine", choices=("auto", "cpu", "cuda"),
+                        help="Enable native camera inference. auto verifies GPU execution then falls back to CPU.")
+    parser.add_argument("--camera-threads", default=4, type=int, choices=range(1, 33), metavar="1..32")
     parser.add_argument("--local-yolo", type=Path, default=ROOT.parent / "private_kit/yolo11n_A0_seed17",
                         help="Folder with your authorized model.json and yolo11n.onnx")
     parser.add_argument("--fetch-model", action="store_true", help="Verify/download the official ONNX fragments before serving")
@@ -186,8 +280,21 @@ if __name__ == "__main__":
             parser.exit(1, f"Model preparation failed: {error}\n")
     if args.fetch_only:
         parser.exit()
-    with ThreadingHTTPServer(("127.0.0.1",args.port),partial(Handler,directory=str(ROOT))) as server:
+    with PreviewServer(("127.0.0.1",args.port),partial(Handler,directory=str(ROOT))) as server:
         server.camera_jpeg=args.camera_jpeg.resolve() if args.camera_jpeg else None
         server.local_yolo=args.local_yolo.resolve()
-        print(f"http://127.0.0.1:{args.port}/", flush=True)
+        server.camera_lock=threading.Lock()
+        server.camera_engine=None
+        if args.camera_engine:
+            try:
+                # The downloaded desktop kit places the module next to this launcher.
+                if not (ROOT / "native_camera.py").is_file():
+                    sys.path.insert(0, str(ROOT.parent / "edge"))
+                from native_camera import CameraRuntime, load_fragments
+                server.camera_engine=CameraRuntime(load_fragments(ROOT / "model", EXPECTED_SIZES),
+                                                   args.camera_engine, args.camera_threads)
+            except (ImportError, OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
+                parser.exit(1, f"Camera engine setup failed: {error}\nUse --fetch-model to prepare weights and install a compatible native ORT package.\n")
+            print("Verified native camera engine:", server.camera_engine.backend, flush=True)
+        print(f"http://127.0.0.1:{server.server_port}/", flush=True)
         server.serve_forever()

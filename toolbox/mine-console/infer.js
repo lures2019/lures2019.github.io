@@ -17,7 +17,17 @@ async function ortRuntime() {
   return runtime;
 }
 
-async function loadLocal(manifestFile, onnxFile) {
+async function openSession(data) {
+  const ort=await ortRuntime();
+  const session=await ort.InferenceSession.create(new Uint8Array(data),{executionProviders:["wasm"],graphOptimizationLevel:"all"});
+  if(session.inputNames.join(",")!=="rgb"||session.outputNames.join(",")!=="boxes,scores,labels"){
+    await session.release();
+    throw Error("模型输入输出接口不匹配。");
+  }
+  return session;
+}
+
+async function loadLocal(manifestFile, onnxFile, androidCamera=false) {
   if (busy) throw new Error("请等待当前识别或模型载入完成。");
   if (!manifestFile || !onnxFile) throw new Error("请选择 model.json 和配套的 ONNX 文件。");
   busy = true;
@@ -38,16 +48,9 @@ async function loadLocal(manifestFile, onnxFile) {
     const actual = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
     if (actual !== meta.sha256) throw new Error("模型文件指纹不匹配，请重新选择配套文件。");
     if (active?.meta.sha256 === actual) return { ...active.meta };
-    const ort = await ortRuntime();
-    if (active) { await active.session.release(); active = null; }
-    const session = await ort.InferenceSession.create(new Uint8Array(data), {
-      executionProviders: ["wasm"], graphOptimizationLevel: "all",
-    });
-    if (session.inputNames.join(",") !== "rgb" || session.outputNames.join(",") !== "boxes,scores,labels") {
-      await session.release();
-      throw new Error("模型输入输出接口不匹配。");
-    }
-    active = { meta, session };
+    if (active) { await active.session?.release(); active = null; }
+    const deferred=androidCamera && actual===detectorCatalog[0].sha256;
+    active = {meta,session:deferred?null:await openSession(data),file:deferred?onnxFile:null};
     return { ...meta };
   } finally { busy = false; }
 }
@@ -100,20 +103,27 @@ export function letterboxRGB(rgba, w, h) {
   return { data, nw, nh, left, top };
 }
 
+function prepareLocal(bitmap) {
+  const w=bitmap.width, h=bitmap.height;
+  if (!(w>0 && h>0 && w*h<=IMAGE_LIMITS.workPixels && Math.max(w,h)<=IMAGE_LIMITS.workSide)) throw new Error("推理画面无效，请通过图像入口重新选择以完成等比预缩。");
+  const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w,h) : document.createElement("canvas");
+  canvas.width=w; canvas.height=h;
+  try {
+    const ctx=canvas.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(bitmap,0,0);
+    return letterboxRGB(ctx.getImageData(0,0,w,h).data,w,h);
+  } finally {canvas.width=canvas.height=1;}
+}
+
 async function detectLocal(bitmap) {
   if (!active) throw new Error("请先等默认模型准备完成。");
   if (busy) throw new Error("请等待当前识别或模型载入完成。");
   const w=bitmap.width, h=bitmap.height;
-  if (!(w>0 && h>0 && w*h<=IMAGE_LIMITS.workPixels && Math.max(w,h)<=IMAGE_LIMITS.workSide)) throw new Error("推理画面无效，请通过图像入口重新选择以完成等比预缩。");
   busy = true;
   let input, result;
   try {
-    const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(w,h) : document.createElement("canvas");
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext("2d", {willReadFrequently:true});
-    ctx.drawImage(bitmap,0,0);
-    const {data,nw,nh,left,top} = letterboxRGB(ctx.getImageData(0,0,w,h).data,w,h);
-    canvas.width = canvas.height = 1;
+    if(!active.session)active.session=await openSession(await active.file.arrayBuffer());
+    const {data,nw,nh,left,top} = prepareLocal(bitmap);
     const ort = await ortRuntime();
     input = new ort.Tensor("uint8", data, [1,3,640,640]);
     result = await active.session.run({rgb:input});
@@ -167,28 +177,44 @@ function remote(command, args, transfer = []) {
   });
 }
 
-export function loadDetector(manifestFile, onnxFile) {
-  return useWorker() ? remote("load",[manifestFile,onnxFile]) : loadLocal(manifestFile,onnxFile);
+let nativeWeights;
+export function androidModelBlob(sha){return nativeWeights?.sha===sha?nativeWeights.file:null;}
+export async function loadDetector(manifestFile, onnxFile) {
+  const apk=/\bMineConsoleAndroid\//.test(navigator.userAgent);
+  const args=[manifestFile,onnxFile,apk];
+  const meta=await (useWorker() ? remote("load",args) : loadLocal(...args));
+  nativeWeights=meta.sha256===detectorCatalog[0].sha256 && apk
+    ? {sha:meta.sha256,file:onnxFile} : null;
+  return meta;
 }
 
-export async function detectImage(bitmap) {
-  if (!useWorker()) return detectLocal(bitmap);
+async function onBitmap(command,bitmap) {
+  if (!useWorker()) return command==="prepare"?prepareLocal(bitmap):detectLocal(bitmap);
   // Keep the original bitmap available for displaying the boxes in the UI.
   const clone = await createImageBitmap(bitmap);
-  try { return await remote("detect",[clone],[clone]); }
+  try { return await remote(command,[clone],[clone]); }
   finally { clone.close(); }
 }
+export const detectImage=bitmap=>onBitmap("detect",bitmap);
+export const prepareCameraTensor=bitmap=>onBitmap("prepare",bitmap);
+async function releasePhotoSession(sha){
+  if(busy||active?.meta.sha256!==sha||!active.file||!active.session)return;
+  const session=active.session;active.session=null;
+  await session.release();
+}
+export const releasePhotoEngine=sha=>useWorker()?remote("idle",[sha]):releasePhotoSession(sha);
 
 if (typeof DedicatedWorkerGlobalScope !== "undefined" && self instanceof DedicatedWorkerGlobalScope) {
   self.onmessage = async ({data}) => {
     const {id,command,args} = data;
     try {
-      const value = command === "load" ? await loadLocal(...args) : await detectLocal(args[0]);
-      self.postMessage({id,value});
+      const value = command === "load" ? await loadLocal(...args) : command==="idle"?await releasePhotoSession(args[0]):
+        command==="prepare"?prepareLocal(args[0]):await detectLocal(args[0]);
+      self.postMessage({id,value},command==="prepare"?[value.data.buffer]:[]);
     } catch (error) {
       self.postMessage({id,error:String(error?.message ?? error)});
     } finally {
-      if (command === "detect") args[0].close();
+      if (command === "detect"||command==="prepare") args[0].close();
     }
   };
 }

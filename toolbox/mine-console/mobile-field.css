@@ -141,3 +141,129 @@
   body > nav[aria-label="功能"] { position: static; min-height: 48px; padding-block: 0; box-shadow: none; }
   #notice { bottom: .5rem; }
 }
+
+/* Field values include long station names, unbroken identifiers and free text. */
+.nav-short {display:none}
+@media screen {
+  body { overflow-wrap:anywhere; }
+  :where(main,dialog,header,footer) :where(article,section,details,fieldset,figure,dl,dd,label,.row,.actions,.tools) { min-inline-size:0; }
+  :where(.row,.actions,.tools,.device-sections,.engineering,.casegrid,.twocol) > * { min-inline-size:0; max-inline-size:100%; }
+  :where(main,dialog,header,footer) :where(button,summary,p,small,dd,dt,legend,code,li) { overflow-wrap:anywhere; }
+  :where(main,dialog) :where(button,input,select,textarea,pre) { max-inline-size:100%; }
+  .selected-full { display:block; font-weight:400; font-size:.85em; color:var(--weak); margin:.22rem 0 0; line-height:1.45; white-space:normal; }
+  .device-sections { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr));gap:.8rem 1.6rem;margin:.9rem 0;align-items:start; }
+  #equipment { display:grid; margin:0; }
+  #equipment>div { display:flex; align-items:baseline; flex-wrap:wrap; column-gap:1rem; border-bottom:1px solid var(--line); padding:.55rem 0; }
+  #equipment dt { flex:0 1 7em; color:var(--weak); font-size:.88rem; }
+  #equipment dd { flex:1 1 12em; margin:0; line-height:1.48; }
+  .device-actions { display:flex; gap:.3rem 1rem; flex-wrap:wrap; }
+  .device-actions button { min-height:44px; }
+  .offline-prepare { background:#f1f6f2; border-inline-start:3px solid #547d6f; padding:.85rem 1rem; }
+  .offline-prepare p { margin:.4rem 0 .65rem; }
+  #deadlineState { margin:.5rem 0 0; }
+  #capture .camera-monitor:has(#cameraLive:not([hidden])) { display:block; }
+  #capture .camera-feed { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap:.65rem 1rem; align-items:start; }
+  #capture .camera-feed:has(>figure[hidden]+figure[hidden]) { display:none; }
+  #capture .camera-feed figure { margin:0; min-width:0; }
+  #capture .camera-feed figcaption { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.15rem .45rem; font-weight:650; margin-bottom:.3rem;}
+  #capture .camera-feed figcaption span,#cameraTiming { color:var(--weak); font-size:.84rem; font-weight:400; font-variant-numeric:tabular-nums; }
+  #capture .camera-feed :is(canvas,video) { width:100%; max-height:min(45vh,26rem); background:#172b26; }
+  #capture .camera-recording { margin-top:.6rem; }
+  header.top .tools,body>nav[aria-label="功能"] { flex-wrap:wrap; }
+  #capture .camera-options label { align-self:start; }
+  #capture .camera-options:has(.selected-full:not([hidden])) { align-items:start; }
+}
+@media screen and (max-width:700px) {
+  nav .nav-full {display:none}
+  nav .nav-short {display:inline}
+  .top .tools { flex-wrap:wrap; justify-content:flex-end; }
+  .top #openWorkspace { max-width:100%; white-space:normal; overflow:visible; }
+  header.top { grid-template-columns:auto minmax(0,1fr); gap:.3rem .7rem; }
+  .top .tools a { white-space:normal; }
+  #equipment>div { align-items:start; }
+  .device-actions .link { text-align:start; }
+}
+
+@media screen {
+  :root {
+    --ink:#172e42; --weak:#4d6273; --line:#d8e1e7; --surface:#f3f6f8; --rail:#162c40;
+    --accent:#126480; --card:white;
+    font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei",Roboto,"Noto Sans CJK SC","Noto Sans",sans-serif;
+    font-size:100%; line-height:1.58; color:var(--ink); background:var(--surface);
+  }
+  body {margin:0; -webkit-tap-highlight-color:transparent;}
+  :where(h1,h2,h3,h4) {font-weight:650;letter-spacing:normal}
+  .top .brand {gap:.7rem;align-items:center}
+  .brand-symbol {width:2.25rem;height:2.25rem;object-fit:contain;border-radius:.55rem;flex:none}
+  .top .brand strong {font-size:1.16rem;font-weight:700;letter-spacing:.035em}
+  body > header.top {min-height:4.2rem;background:#fff;color:var(--ink);border-bottom:1px solid var(--line)}
+  .top .brand small {color:var(--weak);border-color:var(--line);font-weight:450}
+  .top .tools {gap:.5rem 1rem}
+  .top .tools a {color:var(--accent);font-weight:550;text-decoration:none}
+  .top .tools button {background:#edf4f8;border:1px solid #d4e3eb;color:#214c64;font-size:.88rem}
+  main .page h1,.an-heading h1 {letter-spacing:0;font-weight:680;line-height:1.28}
+  :is(button,.filebutton,.pick-source) {border-radius:.5rem}
+  :is(button.secondary,.pick-source) {color:#284b62;background:white;border-color:#bbcbd5}
+  a,button.link {color:var(--accent)}
+  :is(button,input,select,textarea,summary,a):focus-visible {outline:3px solid #4086a7;outline-offset:3px}
+  #capture :is(#chooseImage,#cameraPanel),#overview .device-card {border:1px solid var(--line);border-radius:.85rem;background:white;box-shadow:none}
+  #capture .photo-pickers .pick-source {background:white;border-color:#aebfcb;color:#21495e;font-size:.94rem}
+  #capture :is(#infer,#cameraStart,#registerCase),#workspaceSignIn,.offline-prepare #offline {color:white;background:var(--accent);border-color:var(--accent)}
+  #capture .detector-choice-card {background:#f1f5f8;border-color:var(--line)}
+  #capture #cameraPanel fieldset {background:#f4f7fa;border-color:var(--line);border-radius:.55rem}
+  #capture :is(#modelState,#imgState,#cameraStatus,#archiveStatus,#evidenceStatus,.capture-size-info summary,#darkReview summary,.capture-model-import summary) {color:#466174}
+  #capture .camera-feed {gap:.8rem 1.15rem}
+  #capture .camera-feed figcaption {margin-bottom:.45rem;color:var(--ink);font-size:.95rem}
+  #capture .camera-feed video,#capture .camera-feed canvas {background:#152837;border-radius:.5rem}
+  #cameraTiming {display:block;padding:.35rem 0 .1rem}
+  #overview .device-card {padding:0;overflow:visible}
+  .device-card>details {border:0;padding:0}
+  .device-card>details>summary {display:flex;justify-content:space-between;align-items:center;gap:1rem;list-style:none;min-height:56px;padding:.85rem 1.2rem;color:var(--ink);font-weight:650;font-size:1.05rem}
+  .device-card>details>summary::-webkit-details-marker {display:none}
+  .device-card>details>summary::after {content:"";border:solid #547187;border-width:0 1.7px 1.7px 0;width:.46rem;height:.46rem;transform:rotate(45deg);margin-right:.22rem;flex:none}
+  .device-card>details[open]>summary::after {transform:rotate(225deg)}
+  .device-card .device-sections {gap:1.15rem 2rem;margin:0;padding:1rem 1.2rem .5rem;border-top:1px solid var(--line);grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))}
+  .device-card :is(.device-settings,.offline-prepare) {min-width:0}
+  .device-card h3 {font-size:1.02rem;color:var(--ink);line-height:1.4;font-weight:650}
+  #equipment {margin:.45rem 0 .28rem}
+  #equipment>div {display:grid;grid-template-columns:minmax(4.8em,6.5em) minmax(0,1fr);gap:.2rem 1rem;align-items:baseline;border-bottom:1px solid #e7edf1;padding:.55rem 0}
+  #equipment>div:last-child {border:0}
+  #equipment dt {font-size:.85rem;line-height:1.45;color:#566b7b}
+  #equipment dd {font-size:.94rem;line-height:1.55;color:var(--ink);font-weight:500}
+  .device-card .device-actions {justify-content:flex-start;gap:.25rem 1.15rem}
+  .device-card .device-actions button {color:var(--accent);font-weight:550;padding-inline:0}
+  .offline-prepare {padding:1rem 1.12rem;background:#eff5f8;border:1px solid #d8e6ee;border-radius:.65rem}
+  .offline-prepare p {max-width:40ch;margin:.35rem 0 .85rem;color:#496172;font-size:.92rem;line-height:1.62}
+  .device-card #deadlineState {margin:0;padding:.18rem 1.2rem .85rem;font-size:.83rem;color:var(--weak)}
+  #workspaceDialog,#galleryDialog {color:var(--ink);border-color:var(--line);border-radius:1rem}
+  dialog h2 {font-weight:650}
+  dialog label {color:#324c60}
+  dialog p {line-height:1.65}
+  #notice {background:#203b51;color:white}
+}
+@media screen and (min-width:1100px) {
+  body>nav[aria-label="功能"] {padding:1.1rem .6rem;gap:.28rem;background:var(--rail);flex-wrap:nowrap}
+  body>nav button {border-color:transparent;border-radius:.48rem;gap:.75rem;min-height:46px;color:#d6e4ed;font-weight:500}
+  body>nav button:hover {background:#203b51}
+  body>nav button[aria-current="page"] {background:#284b62;color:white;border-color:transparent;box-shadow:inset 3px 0 #94c9df}
+}
+@media screen and (max-width:700px) {
+  .top .brand {gap:.42rem}
+  .brand-symbol {width:1.88rem;height:1.88rem}
+  body>header.top {min-height:3.65rem}
+  .top .tools {gap:.25rem .55rem}
+  .top .tools button {padding:.35rem .55rem}
+  body>nav[aria-label="功能"] {background:#fff;border-top-color:#d4e0e7;box-shadow:0 -2px 10px #172e4209}
+  body>nav[aria-label="功能"] button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:transparent;color:#526a7c;font-size:.77rem;font-weight:550;border-radius:.55rem}
+  body>nav[aria-label="功能"] button::before {content:"";display:block;width:20px;height:20px;flex:none;background:currentColor;mask:var(--nav-icon) no-repeat center/contain}
+  body>nav[aria-label="功能"] button[aria-current="page"] {background:#e8f2f7;color:#125e7b}
+  .device-card>details>summary {padding:.85rem .95rem}
+  .device-card .device-sections {padding:.8rem .95rem .55rem;gap:.7rem}
+  .device-card #deadlineState {padding-inline:.95rem}
+  #equipment>div {grid-template-columns:minmax(4.35em,5.2em) minmax(0,1fr);gap:.25rem .7rem}
+  #workspaceDialog,#galleryDialog {border-radius:1rem 1rem 0 0}
+}
+@container (max-width:16rem) {
+  #equipment>div {grid-template-columns:minmax(0,1fr)}
+}
+.device-settings {container-type:inline-size}

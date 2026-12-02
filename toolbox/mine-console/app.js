@@ -37,7 +37,17 @@ function date(v){return new Date(v).toLocaleString("zh-CN",{hour12:false})}
 function modeLabel(){return db.account()?"工作组台账":"本机台账"}
 function displayModel(value){const [name,sha]=(value||"").split(" @");return detectorCatalog.find(entry=>entry.sha256===sha)?.label||name||"尚未加载";}
 function equipment(){return {platform:inAndroidApp?"矿安循迹 Android / "+androidVersion:"矿安循迹 Web",workspace:mode,storage:db.account()?"工作组":inAndroidApp?"本机应用":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"核对原图和当班记录。证据不足时，标为「待补证」。",network:navigator.onLine?"设备报告联网":"设备报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
-function showEquipment(){const a=equipment();$("equipment").replaceChildren(...[["推理端",a.runtime],["检测器",a.model],["输入规格",a.geometry],["工作阈值（随模型固定）",a.threshold??"加载后显示"],["如何复核",a.profile],["记录保存位置",a.storage]].map(([k,v])=>{const x=el("div");x.append(el("small",k),el("b",String(v)));return x}))}
+function showEquipment(){
+  const a=equipment();
+  const pick=$("pickDetector");
+  const fields=[["检测器",a.model],["工作阈值",a.threshold??"加载后显示"],["输入规格",a.geometry],
+    ["图片推理端",a.runtime],["保存位置",a.storage],["复核方法",a.profile]];
+  $("equipment").replaceChildren(...fields.map(([label,value])=>{
+    const row=el("div"),dd=el("dd");dd.append(el("span",String(value),"device-value"));
+    if(label==="检测器"){dd.className="detector-value";dd.append(pick);}
+    row.append(el("dt",label),dd);return row;
+  }));
+}
 when("exportEquipment","click",()=>download("矿安循迹-本机配置.json",equipment()));
 if(inAndroidApp){
  $("offline").textContent="打开检测，准备离线模型";
@@ -135,6 +145,9 @@ when("statusFilter","change",newWorkSearch);when("caseQuery","input",newWorkSear
 when("casePageSize","change",newWorkSearch);
 document.querySelectorAll("[data-work]").forEach(b=>b.addEventListener("click",()=>{workScope=b.dataset.work;$("statusFilter").value="";newWorkSearch()}));
 function moveCasePage(delta){workPage+=delta;analyticsOrigin=null;renderCases()}
+const compactQueue=matchMedia("(max-width:700px)");
+function setQueueTools(){ $("caseSearchTools").open=!compactQueue.matches||Boolean($("caseQuery").value||$("statusFilter").value); }
+setQueueTools();compactQueue.addEventListener("change",setQueueTools);
 when("casePrev","click",()=>moveCasePage(-1));when("caseNext","click",()=>moveCasePage(1));
 function renderCases(){
  releaseEvidenceView();
@@ -158,7 +171,8 @@ function renderCases(){
      empty?btn("去检测图片",startDetection,""):btn("清除筛选",()=>{resetWorkFilters();newWorkSearch();$("caseQuery").focus()}));
    entries.append(panel);
  }
- $("casePrev").disabled=list.page<=1;$("caseNext").disabled=list.page>=list.pages;$("casePages").hidden=!r;
+ $("casePrev").disabled=list.page<=1;$("caseNext").disabled=list.page>=list.pages;$("casePages").hidden=!r||list.matched.length<=20;
+ $("casePages").querySelector(".case-paging").hidden=list.pages<=1;
  $("casePageNumber").textContent=(list.visible.length?list.first+1:0)+"–"+(list.first+list.visible.length)+" / "+list.matched.length+" 条 · "+list.page+" / "+Math.max(1,list.pages)+" 页";
  const d=$("detail");d.hidden=!r;d.replaceChildren();if(!r)return;
  if(analyticsOrigin && analyticsOrigin.account!==db.account())analyticsOrigin=null;
@@ -602,8 +616,11 @@ function prepareModel(manual=false){
  $("retryModel").hidden=true;meter.hidden=manual;meter.value=0;
  state.textContent=manual?"正在校验所选模型…":"正在查找本设备的模型缓存…";
  loadingModel=Promise.resolve().then(async()=>{
-   if(typeof WebAssembly==="undefined")throw Error("WebAssembly is not supported");
-   if(!supportsModelSimd())throw Error("WebAssembly SIMD is not supported");
+   const nativeDefault=inAndroidApp && window.mineNativeCamera && !manual && $("modelChoice").value==="rfdetr-l";
+   if(!nativeDefault){
+     if(typeof WebAssembly==="undefined")throw Error("WebAssembly is not supported");
+     if(!supportsModelSimd())throw Error("WebAssembly SIMD is not supported");
+   }
    const {detectorCatalog,loadDefaultModel}=await import("./default-model.js");
    const select=$("modelChoice"),choiceId=select.value;
    select.replaceChildren(...detectorCatalog.map(entry=>{
@@ -737,13 +754,18 @@ when("restore","click",async()=>{if(!backupReport)return;$("restore").disabled=t
 function fillAccount(input){const member=db.account();if(member){input.value=member.name;input.readOnly=true;}}
 function reflectWorkspace(){
  const member=db.account();
- $("openWorkspace").textContent=member?"工作组 · "+member.name:"工作组登录";
+ const groupStats=$("mgPanel");
+ if(member)$("localStatsTitle").before(groupStats);
+ else $("analytics").querySelector(".an-range").after(groupStats);
+ const workspaceLabel=member?"我的工作组":"工作组登录";
+ $("openWorkspace").setAttribute("aria-label",workspaceLabel);
+ $("openWorkspace").replaceChildren(el("span",workspaceLabel,"tool-full"),el("span",member?"工作组":"登录","tool-short"));
  $("workspaceLogin").hidden=Boolean(member);
  $("workspaceMember").hidden=!member;
  $("overviewWorkspace").textContent=member?"查看工作组动态":"连接工作组";
  $("workspaceIntro").textContent=member?"电脑与手机使用同一份工单。": "登录后在电脑和手机查看同一批记录。";
  $("workspaceStatus").textContent=member?
-   "已登录 · "+(member.role==="safety"?"安全员":"驾驶员")+"。本次登录有效至 "+date(db.expiresAt())+"。":
+   member.name+" · "+(member.role==="safety"?"安全员":"驾驶员")+"。登录有效至 "+date(db.expiresAt())+"。":
    "登录后可查看工作组工单、共享复核图和处置消息。本机工单需联网后重选原图并登记到工作组。";
  $("publicationPanel").hidden=true;
 }
@@ -856,4 +878,43 @@ function openLinkedView(){
  if(location.hash==="#risk-map")displayTab("map");
 }
 window.addEventListener("hashchange",()=>perform(openLinkedView));
+// A native select keeps its system picker. Show the full selected value when its closed face is too narrow.
+function followSelectLabels(){
+ const measure=document.createElement("canvas").getContext("2d"),seen=new WeakSet();
+ const selector="label select:not([multiple])";
+ function fit(select){
+   if(!select.isConnected||!select.clientWidth)return;
+   const text=select.selectedOptions[0]?.textContent||"",style=getComputedStyle(select);
+   measure.font=style.font;
+   const space=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-24;
+   const clipped=measure.measureText(text).width>space;
+   let note=select.nextElementSibling;
+   if(!note?.classList.contains("selected-full")){
+     if(!clipped)return;
+     note=el("small",null,"selected-full");note.setAttribute("aria-hidden","true");select.after(note);
+   }
+   if(note.textContent!==text)note.textContent=text;
+   note.hidden=!clipped;
+ }
+ const sizes=new ResizeObserver(entries=>entries.forEach(({target})=>fit(target)));
+ function watch(select){
+   if(!seen.has(select)){seen.add(select);sizes.observe(select);}
+   fit(select);
+ }
+ document.querySelectorAll(selector).forEach(watch);
+ new MutationObserver(records=>{
+   for(const {target,addedNodes,removedNodes} of records){
+     const owner=target.matches?.("option,optgroup")?target.closest("select"):target;
+     if(owner?.matches?.(selector))watch(owner);
+     for(const n of addedNodes){if(n.matches?.(selector))watch(n);else n.querySelectorAll?.(selector).forEach(watch);}
+     for(const n of removedNodes){
+       if(n.isConnected)continue;
+       if(seen.has(n)){sizes.unobserve(n);seen.delete(n);}
+       n.querySelectorAll?.(selector).forEach(s=>{sizes.unobserve(s);seen.delete(s);});
+     }
+   }
+ }).observe(document.body,{childList:true,subtree:true});
+ document.addEventListener("change",e=>{if(e.target.matches?.(selector))fit(e.target);});
+}
+followSelectLabels();
 refresh().then(openLinkedView).catch(e=>info("台账暂时无法打开。"+e.message));
