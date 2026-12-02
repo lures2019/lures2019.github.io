@@ -5,7 +5,6 @@ const fieldRoutePaths=new Map(fieldRoutes.map(([id,nodes])=>[id,nodes.join("/")]
 const checkRoutePaths=new Map(fieldProfile.chains.map(c=>[c.id,c.path.join("/")]));
 const DB_NAME = "drivecue-mine-console-v1";
 const TABLE = "cases";
-const MODES = new Set(["demo", "field"]);
 export const STATUS_LABELS = Object.freeze({
   pending: "待复核", confirmed: "已确认线索", uncertain: "待补证", compliant: "合规",
   dismissed: "误检", assigned: "整改中", submitted: "待复验", closed: "已闭环"
@@ -29,7 +28,7 @@ const RESULT = {
 const FINAL = new Set(["closed", "compliant", "dismissed"]);
 
 function checkMode(mode) {
-  if (!MODES.has(mode)) throw new Error("请选择演练或实测工作区。");
+  if (mode !== "field") throw new Error("此记录不属于实测台账。");
   return mode;
 }
 function cleanText(value, label, max = 600) {
@@ -124,7 +123,7 @@ export async function createCase(input) {
   });
 }
 export function getCase(id) {
-  return transaction("readonly", (store, read, set) => read(store.get(id), record => set(record || null)));
+  return transaction("readonly", (store, read, set) => read(store.get(id), record => set(record?.mode === "field" ? record : null)));
 }
 export function listCases(mode) {
   checkMode(mode);
@@ -145,7 +144,7 @@ function cleanPathReview(value, replay) {
   }
   const source = cleanText(value.source, "路径来源", 64);
   if ((value.kind === "paper" && !/^[0-9a-f]{64}$/.test(source)) ||
-      (value.kind === "demo" && source !== "public-demo") ||
+      (value.kind === "demo" && (!replay || source !== "public-demo")) ||
       (["manual","custom"].includes(value.kind) && source !== "manual")) throw new Error("核查方向与所选条目不一致。");
   if(value.kind==="manual" && !replay)throw new Error("请填写具体的自定义核查方向。");
   const nodes = value.nodes;
@@ -226,7 +225,7 @@ export function applyAction(record, action, details, at, replay=false) {
 export async function transition(id, revision, action, details = {}) {
   return transaction("readwrite", (store, read, set) => {
     read(store.get(id), record => {
-      if (!record) throw new Error("找不到这份台账记录。");
+      if (record?.mode !== "field") throw new Error("找不到这份实测台账记录。");
       if (!Number.isSafeInteger(revision) || revision !== record.revision) throw new Error("记录已在其他窗口更新，请刷新后重试。");
       applyAction(record, action, details, datetime());
       store.put(record);

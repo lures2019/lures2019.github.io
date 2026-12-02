@@ -18,8 +18,8 @@ function when(id,event,fn){$(id).addEventListener(event,e=>perform(()=>fn(e)))}
 function date(v){return new Date(v).toLocaleString("zh-CN",{hour12:false})}
 function modeLabel(){return db.account()?"工作组台账":"本机台账"}
 function displayModel(value){const [name,sha]=(value||"").split(" @");return detectorCatalog.find(entry=>entry.sha256===sha)?.label||name||"尚未加载";}
-function equipment(){return {platform:"矿安循迹 / 1.0",workspace:mode,storage:db.account()?"工作组":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"驾驶安全现场核查清单",network:navigator.onLine?"浏览器报告联网":"浏览器报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
-function showEquipment(){const a=equipment();$("equipment").replaceChildren(...[["推理端",a.runtime],["检测器",a.model],["输入规格",a.geometry],["工作阈值",a.threshold??"加载后显示"],["核查规则",a.profile],["数据落点",a.storage]].map(([k,v])=>{const x=el("div");x.append(el("small",k),el("b",String(v)));return x}))}
+function equipment(){return {platform:"矿安循迹 / 1.0",workspace:mode,storage:db.account()?"工作组":"本机浏览器",runtime:"ONNX Runtime Web 1.22.0 · WASM",model:model?displayModel(model.name+" @"+model.sha256):"尚未加载",modelSha256:model?.sha256||null,threshold:model?.threshold??null,geometry:"640 × 640 · 等比填边",profile:"核对原图和当班记录。证据不足时，标为「待补证」。",network:navigator.onLine?"浏览器报告联网":"浏览器报告离线",recordUnit:"每张去重图片，不等于独立行为事件"}}
+function showEquipment(){const a=equipment();$("equipment").replaceChildren(...[["推理端",a.runtime],["检测器",a.model],["输入规格",a.geometry],["工作阈值",a.threshold??"加载后显示"],["如何复核",a.profile],["记录保存位置",a.storage]].map(([k,v])=>{const x=el("div");x.append(el("small",k),el("b",String(v)));return x}))}
 when("exportEquipment","click",()=>download("矿安循迹-本机配置.json",equipment()));
 when("offline","click",async()=>{const target=$("offlineState");if(!("serviceWorker" in navigator)){target.textContent="当前环境不支持离线缓存，请使用本机解压版。";return}
  $("offline").disabled=true;target.textContent="正在准备离线计算组件…";try{const reg=await navigator.serviceWorker.getRegistration("./");if(!reg?.active)throw Error("请稍候刷新，再准备离线组件。");const channel=new MessageChannel();
@@ -162,7 +162,7 @@ function renderMap(){
 const opinions={unknown:"待补证",supported:"材料支持该核查方向",contradicted:"材料与该假设不符",unrelated:"与本案无关"};
 function pathText(p){
  const route=p.nodes.map(key=>fieldLabels[key]||key).join(" → ");
- const source={paper:"既有核查记录",check:"现场核查",field:"现场排查 "+p.source,demo:"历史演练",manual:"现场记录",custom:"自行填写"}[p.kind];
+ const source={paper:"既有核查记录",check:"现场核查",field:"现场排查 "+p.source,demo:"历史示例模板",manual:"现场记录",custom:"自行填写"}[p.kind];
  return [source,p.context,p.direction||route||branches[p.branch]?.name||"其他现场情况",opinions[p.disposition],"材料："+p.evidence,"下一步："+p.advice].filter(Boolean).join(" ｜ ");
 }
 function checklistForm(r){
