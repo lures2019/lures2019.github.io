@@ -1,9 +1,11 @@
 """Serve the public kit locally; optionally fetch and verify the published ONNX fragments."""
 import argparse
 import hashlib
+import io
 import json
 import math
 import os
+import re
 import sys
 import threading
 import tempfile
@@ -183,6 +185,8 @@ class Handler(SimpleHTTPRequestHandler):
     def send_head(self):
         # Neither the APK nor the ZIP itself is nested in the desktop kit.
         path = self.path.partition("?")[0]
+        if path == "/guide/training.mp4" and self.headers.get("Range") is not None:
+            return self.training_range(path)
         if path in {"/downloads/mine-console.apk", "/downloads/mine-console-web.zip"}:
             if not Path(self.translate_path(path)).is_file():
                 self.send_response(302)
@@ -191,6 +195,32 @@ class Handler(SimpleHTTPRequestHandler):
                 self.end_headers()
                 return None
         return super().send_head()
+
+    def training_range(self, path):
+        try:
+            with Path(self.translate_path(path)).open("rb") as video:
+                size = os.fstat(video.fileno()).st_size
+                match = re.fullmatch(r"bytes=([0-9]{0,18})-([0-9]{0,18})", self.headers["Range"])
+                if match and any(match.groups()):
+                    first, last = match.groups()
+                    start = int(first) if first else max(0, size - int(last))
+                    end = min(size - 1, int(last)) if first and last else size - 1
+                    if start <= end:
+                        self.send_response(206)
+                        self.send_header("Content-Type", "video/mp4")
+                        self.send_header("Content-Length", str(end - start + 1))
+                        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                        self.send_header("Accept-Ranges", "bytes")
+                        self.end_headers()
+                        video.seek(start)
+                        return io.BytesIO(video.read(end - start + 1) if self.command == "GET" else b"")
+            self.send_response(416)
+            self.send_header("Content-Range", f"bytes */{size}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        except FileNotFoundError:
+            self.send_error(404)
+        return None
 
     def do_GET(self):
         path = self.path.split("?", 1)[0]
