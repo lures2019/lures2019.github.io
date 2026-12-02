@@ -203,7 +203,8 @@ export function renderFieldRoutes(profile,branch,catalog){
     }
     tree.append(drawNode(root,null));canvas.append(tree);
     const note=checkNote(inspectionCode,"fr-node-check");
-    const material=disclosure("查看现场依据和处置建议");material.className="fr-guidance";
+    const material=disclosure("现场依据与处置建议");material.className="fr-guidance";
+    material.open=graph.querySelector(".fr-guidance")?.open??false;
     const dl=element("dl");
     for(const [heading,text] of [["可见线索",active.s.clues.length?active.s.clues.join("、"):"需调阅现场或车辆记录。"],
       ["先看现场",active.s.evidence],["下一步",active.s.action]])dl.append(element("dt",heading),element("dd",text));
