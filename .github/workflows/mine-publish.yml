@@ -58,7 +58,11 @@ jobs:
               if(typeof identity!=="string"||!identity)throw Error("OIDC token missing");
               refreshAt=Date.now()+120000;
             }
-            return ok(await send(worker+"/"+route,{...options,headers:{...options.headers,Authorization:"Bearer "+identity}}),"Relay");
+            const init={...options,headers:{...options.headers,Authorization:"Bearer "+identity}};
+            const response=await send(worker+"/"+route,init);
+            if(response.status!==503||options.method==="POST")return ok(response,"Relay");
+            await new Promise(resolve=>setTimeout(resolve,5000));
+            return ok(await send(worker+"/"+route,init),"Relay");
           }
           async function imageBytes(response){
             if(response.headers.get("Content-Type")!=="image/jpeg")throw Error("Invalid image type");

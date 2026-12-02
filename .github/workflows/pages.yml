@@ -44,11 +44,21 @@ jobs:
               jq -e -c 'select((.date | type == "string") and (.total | type == "number") and (.updatedAt | type == "string"))' "$file.tmp" > "$file" || true
             rm -f "$file.tmp"
           fi
-      - uses: actions/upload-pages-artifact@v4
+      - name: Create and inspect the exact Pages tar
+        run: |
+          tar --dereference --hard-dereference --directory "$RUNNER_TEMP/treehouse-pages" -cf "$RUNNER_TEMP/artifact.tar" .
+          tar -tf "$RUNNER_TEMP/artifact.tar" > "$RUNNER_TEMP/treehouse-pages-members"
+          grep -Fx './.well-known/assetlinks.json' "$RUNNER_TEMP/treehouse-pages-members"
+          if sed 's@^\./@@' "$RUNNER_TEMP/treehouse-pages-members" | grep -E '(^|/)\.[^/]' | grep -Ev '^\.well-known/($|assetlinks\.json$)'; then
+            echo "Unexpected hidden path in Pages artifact" >&2
+            exit 1
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # same uploader as upload-pages-artifact v4
         with:
-          path: ${{ runner.temp }}/treehouse-pages
-          # The packaging step allows exactly one hidden file for Android verification.
-          include-hidden-files: true
+          name: github-pages
+          path: ${{ runner.temp }}/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
 
   deploy:
     needs: package
