@@ -1,0 +1,27 @@
+[Unit]
+Description=Mine cab camera evidence collector
+After=network.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=mine-edge
+Group=mine-edge
+SupplementaryGroups=video
+StateDirectory=mine-edge
+StateDirectoryMode=0700
+LoadCredential=node.json:/etc/mine-edge/node.json
+ExecStart=/opt/mine-edge/runtime/bin/python /opt/mine-edge/edge_agent.py --config %d/node.json
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=80
+KillMode=mixed
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+name = "mine-console-workspace"
+main = "workspace-worker.mjs"
+compatibility_date = "2026-11-10"
+workers_dev = true
+preview_urls = false
+
+[vars]
+SITE_ORIGIN = "https://lures2019.github.io"
+
+[[durable_objects.bindings]]
+name = "MINE_WORKSPACE"
+class_name = "MineWorkspace"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["MineWorkspace"]

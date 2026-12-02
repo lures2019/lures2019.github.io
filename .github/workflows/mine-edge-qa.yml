@@ -1,0 +1,60 @@
+name: Mine edge Linux acceptance
+on:
+  push:
+    branches: [mine-models-20261202]
+    paths:
+      - 'Projects/mine_console/edge/**'
+      - '.github/workflows/mine-edge-qa.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: Projects/mine_console
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Projects/mine_console
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install CPU runtime and encoder
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ffmpeg
+          python -m pip install -r edge/requirements.txt
+          npm install --prefix "$RUNNER_TEMP/edge-tools" --no-audit --no-fund wrangler@4.170.0
+      - name: Verify signed-off graph, execute isolated camera and upload tests
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          MINE_WORKER_TEST_URL: http://127.0.0.1:18172
+        run: |
+          set -euo pipefail
+          python edge/prepare_model.py "$RUNNER_TEMP/model"
+          export MINE_EDGE_TEST_PASSWORD="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
+          python - <<'PY'
+          import hashlib,json,os,secrets,pathlib
+          salt=secrets.token_hex(16)
+          digest=hashlib.pbkdf2_hmac("sha256",os.environ["MINE_EDGE_TEST_PASSWORD"].encode(),salt.encode(),100000).hex()
+          accounts={"driver":{"role":"driver","salt":salt,"digest":digest}}
+          dest=pathlib.Path(os.environ["RUNNER_TEMP"])/"edge.env"
+          dest.write_text("WORKSPACE_ACCOUNTS='"+json.dumps(accounts)+"'\n")
+          PY
+          "$RUNNER_TEMP/edge-tools/node_modules/.bin/wrangler" dev --local --ip 127.0.0.1 --port 18172 --persist-to "$RUNNER_TEMP/edge-db" --env-file "$RUNNER_TEMP/edge.env" --config wrangler.toml >"$RUNNER_TEMP/workerd.log" 2>&1 &
+          worker_pid=$!
+          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          for i in {1..50}; do
+            if curl -fsS "$MINE_WORKER_TEST_URL/api/health" >/dev/null 2>&1; then break; fi
+            kill -0 "$worker_pid"
+            sleep 1
+          done
+          curl -fsS "$MINE_WORKER_TEST_URL/api/health" >/dev/null
+          python edge/acceptance.py --kit "$RUNNER_TEMP/model"

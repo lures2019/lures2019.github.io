@@ -13,3 +13,7 @@ Use Python 3.11. Install the pinned training dependencies in Projects/local_4060
 3. For example, run `python Projects/mine_console/export_yolo11n.py --model yolov8n --export-tools . --check-images YOUR_IMAGE.jpg`. The script verifies the frozen checkpoint and operating point, exports the ONNX graph, and checks the result against native inference. Repeat with another model ID as needed. Private study records are required only for the additional internal validation archive check.
 
 Software and model notices for the browser runtime and other components are included alongside their respective distributions.
+
+## Edge monitoring and shift reports
+
+[Installation and isolated replay](Projects/mine_console/edge/README.md) · [period statistics](Projects/mine_console/web/management-metrics.js) · [local briefing assistant](Projects/mine_console/report_assistant.py). Only synthetic footage is used by CI. Field footage and workplace records stay in the private workgroup.
