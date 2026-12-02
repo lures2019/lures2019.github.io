@@ -78,6 +78,14 @@ export const evidenceScope=()=>base;
 export function saveCameraEvent(form){if(!account())throw Error("工作组登录已失效。");return request("camera-events",{method:"POST",form});}
 export const cameraEvents=(id,before)=>request("cases/"+id+"/evidence"+(before?"?before="+encodeURIComponent(before):""));
 export const recentEvidence=()=>request("camera-events");
+export const eventReview=id=>request("camera-events/"+encodeURIComponent(id)+"/review");
+export const saveEventReview=(id,patch)=>request("camera-events/"+encodeURIComponent(id)+"/review",{method:"PATCH",data:patch});
+function managementQuery(unit,date,asOf,before){
+  const q=new URLSearchParams({unit,date});if(asOf)q.set("asOf",asOf);if(before)q.set("before",before);return q;
+}
+export const managementReport=(unit,date,asOf)=>request("management/report?"+managementQuery(unit,date,asOf));
+export const managementEvents=(unit,date,before,asOf)=>request("management/events?"+managementQuery(unit,date,asOf,before));
+export const archiveInfo=id=>request("camera-events/"+encodeURIComponent(id)+"/archive");
 export const eventMedia=(id,kind)=>request("camera-events/"+id+"/"+kind,{binary:true});
 export const activity=()=>request("activity");
 export const publicGallery=page=>request("gallery?page="+page,{authenticated:false});

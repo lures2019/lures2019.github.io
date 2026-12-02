@@ -17,6 +17,11 @@ PUBLIC_BASE = "https://lures2019.github.io/toolbox/mine-console/"
 GRAPH_SHA = "9ecff721e93f93c683124400c09b0ef289dbd1ab1db0eb94d61dc788c857a754"
 CHECKPOINT_SHA = "9db9e9268e82a3c39842bcdf8987d5955a53bd01e51503ec70a34ff1bac21093"
 EXPECTED_SIZES = (41943040, 41943040, 32135315)
+MODEL_BRANCH = "https://raw.githubusercontent.com/lures2019/lures2019.github.io/mine-models-20261202/"
+
+def formal_comparators():
+    text=(ROOT/"baseline-models.js").read_text(encoding="utf-8").strip()
+    return json.loads(text.removeprefix("export const formalComparators = ").removesuffix(";"))
 
 
 def file_hash(path, aggregate=None):
@@ -30,14 +35,22 @@ def file_hash(path, aggregate=None):
 
 
 def fetch_model(folder="model"):
-    graph, checkpoint, sizes = {
+    legacy = {
         "model": (GRAPH_SHA, CHECKPOINT_SHA, EXPECTED_SIZES),
         "model-a": ("8463283147cb7a427421a466d87faf66a0953f475f2178d8f0bc7b3c38a781bd",
                     "4db34550c2436f7343bef6a6fce4672556b422980c4262addb1a2da4a41447cd",
                     (41943040, 41943040, 31408124)),
         "model-dfine": ("45d01fb7e9faa50307a5a186aa217cc6a8d487133b19a86b947d9160e09c89f6", "a6708c43c8418e29c650be419c2ee7d16a3501b0df1e377109eff30962f09d5f", (41651405,)),
         "model-retina": ("a07a7b3ea6ca69b8f27af11ab1a3ba2a8378d83e822f35c52321bb325ee01f03", "14472fea38f37f9331da116e280ade7e3227eef14af247560d57c12b6360a282", (41943040, 41943040, 41943040, 20221696)),
-    }[folder]
+    }
+    base = PUBLIC_BASE
+    if folder in legacy:
+        graph,checkpoint,sizes=legacy[folder]
+    else:
+        model=next(row for row in formal_comparators() if row["root"].strip("./")==folder)
+        graph,checkpoint=model["sha256"],model["checkpoint"]
+        sizes=[min(model["blockBytes"],model["bytes"]-offset) for offset in range(0,model["bytes"],model["blockBytes"])]
+        if model["external"]:base=MODEL_BRANCH
     model_dir = ROOT / folder
     manifest = json.loads((model_dir / "manifest.json").read_text(encoding="utf-8"))
     parts = manifest["parts"]
@@ -52,7 +65,7 @@ def fetch_model(folder="model"):
         if target.is_file() and target.stat().st_size == size and file_hash(target) == part["sha256"]:
             print(f"Verified existing fragment {index}/{len(parts)}", flush=True)
             continue
-        request = Request(PUBLIC_BASE + folder + "/" + name, headers={"User-Agent": "Mine-Console-Offline/1"})
+        request = Request(base + folder + "/" + name, headers={"User-Agent": "Mine-Console-Offline/1"})
         with tempfile.TemporaryDirectory(dir=model_dir) as scratch:
             tmp = Path(scratch) / name
             print(f"Downloading and verifying {name} ({size:,} bytes) ...", flush=True)
@@ -147,13 +160,14 @@ if __name__ == "__main__":
     parser.add_argument("--fetch-model", action="store_true", help="Verify/download the official ONNX fragments before serving")
     parser.add_argument("--fetch-only", action="store_true", help="Verify/download the model, then exit")
     parser.add_argument("--include-baseline",action="store_true",help="Also prepare the second public RF model for offline use")
-    parser.add_argument("--include-comparators", action="store_true", help="Also prepare D-FINE-S and RetinaNet for offline use")
+    parser.add_argument("--include-comparators", action="store_true", help="Prepare all nine formal study baselines for offline use")
     args=parser.parse_args()
     if args.fetch_model or args.fetch_only:
         try:
             fetch_model()
             if args.include_comparators:
-                for name in ("model-dfine","model-retina"):fetch_model(name)
+                for name in ["model-dfine","model-retina",*(r["root"].strip("./") for r in formal_comparators())]:
+                    fetch_model(name)
             if args.include_baseline:
                 fetch_model("model-a")
         except (OSError, ValueError, KeyError, TypeError) as error:

@@ -7,7 +7,9 @@ import {renderDashboard} from "./dashboard.js";
 import {renderAnalytics} from "./analytics.js";
 import {worklist,periodReport,scopes} from "./worklists.js";
 import {branches,names,fieldLabels,fieldProfile as profile} from "./paths.js";
+import {mountArchiveDirectory} from "./archive-directory.js";
 const $=id=>document.getElementById(id);
+const refreshArchiveDirectory=mountArchiveDirectory();
 const mode="field";
 let tab="overview", rows=[], active=null, branch="ALL", model=null, photo=null;
 let inputsLocked=false, noticeTimer, cameraController;
@@ -433,22 +435,9 @@ function prepareModel(manual=false){
      option.disabled=!entry.root&&!entry.sha256;return option;
    }));
    let suffix="";
-   const requested=detectorCatalog.find(entry=>entry.id===choiceId);
-   if(!manual&&requested?.manualOnly&&["127.0.0.1","localhost"].includes(location.hostname)){
-     const responses=await Promise.all(["model.json","yolo11n.onnx"].map(file=>fetch("./local-model/yolo11n/"+file,{cache:"no-store"})));
-     if(responses.every(r=>r.ok)){
-       const {loadDetector}=await import("./infer.js");
-       model=await loadDetector(...await Promise.all(responses.map(r=>r.blob())));
-       state.textContent="已就绪 · "+requested.label+" · 已校验本机权重";showEquipment();return;
-     }
-   }
-   if(!manual&&requested?.sha256&&!requested.root){
-     model=null;showEquipment();$("modelInfo").closest("details").open=true;
-     state.textContent="请选择已取得的配套清单和 ONNX 文件，然后点击校验。";return;
-   }
    if(manual){
      const files=[$("modelInfo").files[0],$("weights").files[0]];
-     if(files.some(file=>!file))throw Error("手动导入需选清单和ONNX；也可以点击“重新加载默认模型”。");
+     if(files.some(file=>!file))throw Error("手动导入需选清单和ONNX；也可以点击“重试当前模型”。");
      const {loadDetector}=await import("./infer.js");
      model=await loadDetector(...files);
    }else{
@@ -478,7 +467,7 @@ function prepareModel(manual=false){
  }).finally(()=>{loadingModel=null;meter.hidden=true;updateDetectorControls()});
  updateDetectorControls();return loadingModel;
 }
-when("retryModel","click",()=>{$("modelChoice").value="rfdetr-l";return prepareModel()});when("localModel","click",()=>prepareModel(true));
+when("retryModel","click",()=>prepareModel());when("localModel","click",()=>prepareModel(true));
 when("modelChoice","change",()=>{cameraController?.stop();return prepareModel()});
 when("infer","click",async()=>{
   if(cameraController.busy())throw Error("请先暂停监测，再检测这张图片。");
@@ -604,7 +593,7 @@ async function openWorkspace(){
    catch(e){$("workspaceStatus").textContent=e.message}
  }
 }
-async function workspaceChanged(){
+async function workspaceChanged(){refreshArchiveDirectory();
  cameraController?.stop();releasePhoto();active=null;rows=[];clearBackup();resetWorkFilters();reflectWorkspace();
  for(const id of ["paper","workspaceActivity","workspaceEvidence","publicationResult"])$(id).replaceChildren();
  $("publicationPhoto").value="";$("publicationConsent").checked=false;

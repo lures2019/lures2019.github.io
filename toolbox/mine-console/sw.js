@@ -1,8 +1,9 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261202-r13";
+const CACHE = PREFIX+"20261202-r14";
 const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./camera-evidence.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
 shell.push("./field-ui.css","./mobile-field.css","./field-routes-data.js","./field-routes.js");
+shell.push("./baseline-models.js","./archive-directory.js","./event-archive.js","./vendor/fflate-zip.js","./vendor/LICENSE-fflate.txt");
 const runtime = ["./vendor/ort.wasm.min.mjs","./vendor/ort-wasm-simd-threaded.mjs","./vendor/ort-wasm-simd-threaded.wasm"];
 function typed(response,url){
  const type=url.endsWith(".mjs")?"text/javascript":url.endsWith(".wasm")?"application/wasm":null;
@@ -18,7 +19,7 @@ self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(
 self.addEventListener("activate", event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
  // These releases shipped the same runtime files.
- const previous=["r12","r11","r10","r9"].map(version=>PREFIX+"20261202-"+version).find(k=>keys.includes(k));
+ const previous=["r13","r12","r11","r10","r9"].map(version=>PREFIX+"20261202-"+version).find(k=>keys.includes(k));
  if(previous){
   const from=await caches.open(previous), to=await caches.open(CACHE);
   for(const path of runtime){

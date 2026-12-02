@@ -44,10 +44,19 @@ export async function sendPending(){
       if(!item||item.actor!==who.name||item.scope!==evidenceScope()||item.readyAt>Date.now()||activeIds.has(key))continue;
       const f=new FormData();f.set("metadata",JSON.stringify(item.info));f.set("photo",item.photo,"capture.jpg");
       if(item.clip)f.set("clip",item.clip,item.clip.type.startsWith("video/mp4")?"event.mp4":"event.webm");
+      for(const frame of item.frames||[])f.set(frame.kind,frame.blob,frame.kind+".jpg");
       const receipt=await saveCameraEvent(f);
       if(receipt.id!==key||!receipt.caseId)throw Error("工作组回执不完整。");
+      if(item.info.frames&&JSON.stringify(receipt.frameHashes)!==JSON.stringify(item.info.frames.map(f=>f.sha256)))
+        throw Error("工作组尚未确认全部抓拍文件，将保留本机证据并重试。");
+      if(account()!==who||item.scope!==evidenceScope())break;
+      const ack={id:key,caseId:receipt.caseId,actor:who.name,scope:item.scope};
+      await (await import("./archive-directory.js")).rememberArchiveReceipt(ack);
       await transact("readwrite",s=>s.delete(key));
-      if(account()===who)describe("工作组已收到"+(item.clip?"抓拍和短视频":"抓拍，录像缺失")+" · 机位 "+item.info.station+" · "+new Date(item.info.frameAt).toLocaleTimeString());
+      if(account()===who&&item.scope===evidenceScope()){
+        describe("工作组已收到"+(item.clip?"抓拍和短视频":"抓拍，录像缺失")+" · 机位 "+item.info.station+" · "+new Date(item.info.frameAt).toLocaleTimeString());
+        window.dispatchEvent(new CustomEvent("mine-evidence-received",{detail:ack}));
+      }
     }
   }catch(e){describe("证据仍在本机待传。"+e.message);}
   finally{uploading=false;}
@@ -69,7 +78,7 @@ export function armEvidence(source){
 export function stopEvidence(unit){
   if(!unit)return false;
   unit.stopped=true;
-  for(const segment of unit.segments)segment.finish?.("停止监测，录像提前结束");
+  for(const segment of unit.segments){segment.finish?.("停止监测，录像提前结束");segment.cancelWait?.();}
   return unit.segments.size>0;
 }
 async function record(unit,segment,stream,canvas,lastKey){
@@ -86,7 +95,7 @@ async function record(unit,segment,stream,canvas,lastKey){
           if(!res.ok)throw Error("监控画面中断");
           const image=await createImageBitmap(await res.blob());
           const key=res.headers.get("X-Camera-Frame-Id");
-          try{if(!closed&&key&&key!==lastKey){ctx.drawImage(image,0,0,out.width,out.height);updates++;lastKey=key;lastUpdate=performance.now();}}finally{image.close();}
+          try{if(!closed&&key&&key!==lastKey){ctx.drawImage(image,0,0,out.width,out.height);updates++;lastKey=key;lastUpdate=performance.now();segment.sample(out,key,iso());}}finally{image.close();}
           if(!closed)bridgeTimer=setTimeout(copy,200);
         }catch{if(!closed)segment.finish?.("监控画面中断");}
       };
@@ -122,12 +131,66 @@ async function record(unit,segment,stream,canvas,lastKey){
     return output;
   }finally{closed=true;clearTimeout(bridgeTimer);owned?.getTracks().forEach(t=>t.stop());segment.finish=null;}
 }
-export async function captureEvidence(unit,{photo,canvas,stream,model,camera,frameKey,firstSeenAt,frameAt,triggeredAt,classes,detections}){
+export function deviceFrameKey(video){
+  const ordinal=video.getVideoPlaybackQuality?.().totalVideoFrames;
+  return ordinal>0?"frame-"+ordinal:"time-"+video.currentTime;
+}
+async function sampledJpeg(picture,width,height){
+  const c=document.createElement("canvas");c.width=width;c.height=height;c.getContext("2d").drawImage(picture,0,0,width,height);
+  for(const quality of [.88,.7,.48,.28]){
+    const blob=await new Promise(resolve=>c.toBlob(resolve,"image/jpeg",quality));
+    if(blob&&blob.size<=384*1024)return blob;
+  }
+  return null;
+}
+function sampleScenes(unit,segment,video,triggerKey,triggerAt){
+  const samples=[],started=performance.now();
+  let key=triggerKey,timer,last=started,closed=false;
+  segment.sample=(picture,frameKey,at,encoded)=>{
+    const now=performance.now();
+    if(closed||unit.stopped||account()?.name!==unit.actor||evidenceScope()!==unit.scope||
+      !frameKey||frameKey===key||at<=triggerAt||now-last<700||samples.length>=9)return;
+    const w=picture.videoWidth||picture.width,h=picture.videoHeight||picture.height;
+    if(!w||!h)return;
+    const ratio=Math.min(1,960/Math.max(w,h)),width=Math.max(1,Math.round(w*ratio)),height=Math.max(1,Math.round(h*ratio));
+    key=frameKey;last=now;
+    samples.push((async()=>{
+      const blob=encoded||await sampledJpeg(picture,width,height);
+      return blob?{at,width,height,blob,bytes:blob.size,sha256:await digest(blob)}:null;
+    })().catch(()=>null));
+  };
+  if(video&&unit.source==="device"){
+    timer=setInterval(()=>{if(video.readyState>=2)segment.sample(video,deviceFrameKey(video),iso());},750);
+  }
+  return {
+    async waitForCamera(){
+      if(unit.stopped)return;
+      await new Promise(resolve=>{
+        const timeout=setTimeout(resolve,Math.max(0,6000-(performance.now()-started)));
+        segment.cancelWait=()=>{clearTimeout(timeout);resolve();};
+      });
+      segment.cancelWait=null;
+    },
+    async finish(first,clipEnd){
+      closed=true;clearInterval(timer);segment.sample=()=>{};
+      const ordered=(await Promise.all(samples)).filter(s=>s&&s.sha256!==first.sha256&&s.at>first.at&&(!clipEnd||s.at<=clipEnd))
+        .sort((a,b)=>a.at.localeCompare(b.at));
+      if(!ordered.length)return [];
+      const end=ordered.pop(),midpoint=(Date.parse(triggerAt)+Date.parse(end.at))/2;
+      const middle=ordered.filter(s=>s.sha256!==end.sha256&&s.at<end.at)
+        .sort((a,b)=>Math.abs(Date.parse(a.at)-midpoint)-Math.abs(Date.parse(b.at)-midpoint))[0];
+      return [...(middle?[{kind:"frame-middle",...middle}]:[]),{kind:"frame-end",...end}];
+    },
+    dispose(){closed=true;clearInterval(timer);segment.cancelWait?.();}
+  };
+}
+export async function captureEvidence(unit,{photo,canvas,video,stream,model,camera,frameKey,firstSeenAt,frameAt,triggeredAt,classes,detections}){
   if(!unit||unit.stopped)return;
   // Keep the requested post-trigger window for every distinct episode. A device that
   // actually refuses another encoder still has this incident's durable snapshot.
   const useEncoder=unit.canRecord;
-  const segment={};if(useEncoder)unit.segments.add(segment);
+  const segment={};unit.segments.add(segment);
+  const scenes=sampleScenes(unit,segment,video,frameKey,triggeredAt);
   const id=crypto.randomUUID();activeIds.add(id);
   const info={id,monitorSession:unit.monitorSession,station:unit.station,source:unit.source,camera,
     zone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",offsetMinutes:-new Date().getTimezoneOffset(),
@@ -138,16 +201,21 @@ export async function captureEvidence(unit,{photo,canvas,stream,model,camera,fra
   const item={id,scope:unit.scope,actor:unit.actor,photo,clip:null,info,readyAt:Date.now()+90000};
   try{
     info.photoSha256=await digest(photo);
+    const trigger={kind:"photo",at:frameAt,sha256:info.photoSha256,bytes:photo.size,width:info.width,height:info.height};
+    info.frames=[trigger];
     await write(item,true);
     if(unit.stopped)info.clipNote="抓拍已保存，停止监测时录像尚未开始。";
-    else if(!useEncoder)info.clipNote="此设备不支持当前视频编码，已保留抓拍。";
+    else if(!useEncoder){info.clipNote="此设备不支持当前视频编码，已保留抓拍。";await scenes.waitForCamera();}
     else try{
       describe("已暂存抓拍，正在录制触发后的6秒画面…");
       const {clip,...fields}=await record(unit,segment,stream,canvas,frameKey);
       Object.assign(info,fields,{clipSha256:await digest(clip)});item.clip=clip;
-    }catch(e){info.clipNote="录像未完成："+e.message;}
+    }catch(e){info.clipNote="录像未完成："+String(e.message).slice(0,210);await scenes.waitForCamera();}
+    for(const {blob,...frame} of await scenes.finish(trigger,info.clipEnd)){
+      info.frames.push(frame);(item.frames??=[]).push({kind:frame.kind,blob});
+    }
     item.readyAt=0;await write(item);describe(navigator.onLine?"证据已暂存，正在上传工作组。":"当前离线，已暂存，联网后自动上传。");
-  }finally{activeIds.delete(id);unit.segments.delete(segment);sendPending();}
+  }finally{scenes.dispose();activeIds.delete(id);unit.segments.delete(segment);sendPending();}
 }
 
 const mediaUrls=new Set();
@@ -190,7 +258,8 @@ export function evidencePanel(record){
 
     const duration=(event.durationMs/1000).toFixed(1)+" 秒";
     const state=event.clipBytes?(event.clipState==="complete"?"录像完整":"录像提前结束")+" · "+duration:"仅有抓拍";
-    const flag=make("span",state,"proof-state");
+    const frames=event.frames||[{kind:"photo",at:event.frameAt,sha256:event.photoSha256}];
+    const flag=make("span",state+" · "+frames.length+" 张抓拍","proof-state");
     flag.dataset.state=event.clipState;
     const actions=make("div",undefined,"proof-actions");
     const media=make("div",undefined,"proof-media");
@@ -213,16 +282,27 @@ export function evidencePanel(record){
           if(!slot.hasChildNodes()){
             action.setAttribute("aria-busy","true");
             status.textContent=kind==="photo"?"正在读取抓拍…":"正在读取录像…";
-            const blob=await eventMedia(event.id,kind);
-            if(await digest(blob)!==(kind==="photo"?event.photoSha256:event.clipSha256))throw Error("文件指纹校验失败");
+            const parts=kind==="photo"?frames:[{kind:"clip",sha256:event.clipSha256}];
+            const blobs=[];
+            for(const part of parts){
+              const blob=await eventMedia(event.id,part.kind);
+              if(await digest(blob)!==part.sha256)throw Error("文件指纹校验失败");
+              blobs.push(blob);
+            }
             if(!slot.isConnected)return;
-            const view=make(kind==="photo"?"img":"video"),url=URL.createObjectURL(blob);mediaUrls.add(url);
-            view.src=url;
-            if(kind==="clip"){view.controls=true;view.playsInline=true;view.setAttribute("aria-label",event.station+" 现场录像");}
-            else view.alt=event.station+" · "+stamp.textContent+" 的原始抓拍";
-            const save=make("a",kind==="photo"?"下载抓拍":"下载录像");save.href=url;
-            save.download=event.id+(kind==="photo"?".jpg":event.videoType==="video/mp4"?".mp4":".webm");
-            slot.append(view,save);
+            for(const [i,blob] of blobs.entries()){
+              const part=parts[i],view=make(kind==="photo"?"img":"video"),url=URL.createObjectURL(blob);
+              mediaUrls.add(url);view.src=url;
+              if(kind==="clip"){view.controls=true;view.playsInline=true;view.setAttribute("aria-label",event.station+" 现场录像");}
+              else{
+                const caption=make("p","抓拍 "+(i+1)+" / "+frames.length+" · ");
+                caption.append(clock(part.at));slot.append(caption);
+                view.alt=event.station+" · "+caption.textContent;
+              }
+              const save=make("a",kind==="photo"?"下载抓拍 "+(i+1):"下载录像");save.href=url;
+              save.download=event.id+(kind==="photo"?"-"+part.kind+".jpg":event.videoType==="video/mp4"?".mp4":".webm");
+              slot.append(view,save);
+            }
           }
           slot.hidden=false;action.setAttribute("aria-expanded","true");action.textContent=kind==="photo"?"收起抓拍":"收起录像";
           status.textContent=kind==="photo"?"抓拍已打开。":"录像已就绪，可使用播放器控件。";
@@ -231,6 +311,26 @@ export function evidencePanel(record){
       };
     }
     const details=make("details",undefined,"proof-timeline");
+    const archive=make("button","下载事件包（ZIP）","secondary"),download=make("a","再次下载事件包");
+    archive.type="button";download.hidden=true;actions.append(archive,download);
+    archive.onclick=async()=>{
+      if(archive.disabled)return;
+      archive.disabled=true;archive.setAttribute("aria-busy","true");
+      if(download.hasAttribute("href")){URL.revokeObjectURL(download.href);mediaUrls.delete(download.href);download.removeAttribute("href");}
+      download.hidden=true;
+      status.textContent="正在核验抓拍和录像，整理 Excel…";
+      const member=account();
+      try{
+        if(!member)throw Error("请重新登录工作组。");
+        const {exportEventFiles,zipEventFiles}=await import("./event-archive.js");
+        const bundle=await exportEventFiles(event,record),zip=await zipEventFiles(bundle);
+        if(!card.isConnected||member!==account())return;
+        const url=URL.createObjectURL(zip);mediaUrls.add(url);
+        download.href=url;download.download=bundle.folder+".zip";download.hidden=false;download.click();
+        status.textContent="事件包已准备好。若未开始下载，请选择「再次下载事件包」。";
+      }catch(error){status.textContent="事件包生成失败。"+error.message;}
+      finally{archive.disabled=false;archive.removeAttribute("aria-busy");}
+    };
     details.append(make("summary","时间线与采集信息"));
     const dl=make("dl");
     function field(label,value){

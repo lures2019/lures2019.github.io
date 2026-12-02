@@ -1,0 +1,95 @@
+{
+  "schema": "drivecue-onnx-1",
+  "name": "RF-DETR-S (formal baseline) / A0 · seed 17",
+  "size": 640,
+  "classes": [
+    "cigarette",
+    "device_low",
+    "device_head",
+    "earphone",
+    "yawn"
+  ],
+  "checkpoint_sha256": "9bbaa6205989cf71d877d05e0df82e4ae05f82a21357f70d9bade5f0d934a6ad",
+  "sha256": "afa631ab52f36e9a3fe21f4627d2ec1216a9e518a201cd743fbc2f1c5c99f490",
+  "threshold": 0.12,
+  "bytes": 115294204,
+  "input": "rgb",
+  "outputs": [
+    "boxes",
+    "scores",
+    "labels"
+  ],
+  "opset": 17,
+  "parts": [
+    {
+      "file": "drivecue-1.bin",
+      "bytes": 8388608,
+      "sha256": "bb893f7493f2a88e65daec41b429f881fe80134f178b7653c216ac783d31dfd7"
+    },
+    {
+      "file": "drivecue-2.bin",
+      "bytes": 8388608,
+      "sha256": "afc6da006ae5b5cf0441d5378a0000688ca782023546c2f90449d4de680f1201"
+    },
+    {
+      "file": "drivecue-3.bin",
+      "bytes": 8388608,
+      "sha256": "9684e8dcdef97da897321f20014276b83bb0165a3be0e5b2eb30ea263560c038"
+    },
+    {
+      "file": "drivecue-4.bin",
+      "bytes": 8388608,
+      "sha256": "4808ff816ef0905b299184d9cc4451e0cd7a3220903fdbb5447c1c512bfbf2bc"
+    },
+    {
+      "file": "drivecue-5.bin",
+      "bytes": 8388608,
+      "sha256": "ee07db839eff23dac49597d6dc47fec5048ff0b1516cc3af3bfec980393ffe1c"
+    },
+    {
+      "file": "drivecue-6.bin",
+      "bytes": 8388608,
+      "sha256": "5163019eb0ce8e19b740e453e060f3155277da0c66d733cc211942274fcbb59a"
+    },
+    {
+      "file": "drivecue-7.bin",
+      "bytes": 8388608,
+      "sha256": "7c0a1fa6e3a0e6eaed0cd630e7f633e691605e49a5c8619528e1e384002d3a9c"
+    },
+    {
+      "file": "drivecue-8.bin",
+      "bytes": 8388608,
+      "sha256": "d21a14d9347d5edd589b3a8621adc039e840fdb230d6743823ce71abaa9d8b65"
+    },
+    {
+      "file": "drivecue-9.bin",
+      "bytes": 8388608,
+      "sha256": "8f088c1649b75bae962797d80a08195bfc20543392bd59ef8b392d15a772d45a"
+    },
+    {
+      "file": "drivecue-10.bin",
+      "bytes": 8388608,
+      "sha256": "d1e5b0d1e7808cc532f173e2d201e27e7ad953516249e1e366267111e7594c53"
+    },
+    {
+      "file": "drivecue-11.bin",
+      "bytes": 8388608,
+      "sha256": "e12c027ab132fb9837d49a67eb68a856974e9c0429cf06928e8faf169fc8844f"
+    },
+    {
+      "file": "drivecue-12.bin",
+      "bytes": 8388608,
+      "sha256": "9c70ffcf6298d53947329ed075e09e7d42fe35e2d9903f5bfc3151a30a32cffb"
+    },
+    {
+      "file": "drivecue-13.bin",
+      "bytes": 8388608,
+      "sha256": "f7d96afbde72de4a16de486b2ad280f4efaee36e13e2fa37381855ee2725683d"
+    },
+    {
+      "file": "drivecue-14.bin",
+      "bytes": 6242300,
+      "sha256": "2bb619760346c07a4b5d58102fc36595f634affdfc87e8a7dc25d285f112da7a"
+    }
+  ]
+}

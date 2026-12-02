@@ -1,5 +1,5 @@
 import {detectImage} from "./infer.js";
-import {armEvidence,captureEvidence,stopEvidence,sendPending} from "./camera-evidence.js";
+import {armEvidence,captureEvidence,deviceFrameKey,stopEvidence,sendPending} from "./camera-evidence.js";
 import {account} from "./workspace.js";
 
 export function mountCamera({currentModel,choosePhoto,draw,labels}){
@@ -55,8 +55,7 @@ export function mountCamera({currentModel,choosePhoto,draw,labels}){
       lastFrameKey=key;
       picture=await createImageBitmap(await response.blob());
     }else{
-      const ordinal=video.getVideoPlaybackQuality?.().totalVideoFrames;
-      const key=ordinal>0?"frame-"+ordinal:"time-"+video.currentTime;
+      const key=deviceFrameKey(video);
       if(key===lastFrameKey)return null;
       lastFrameKey=key;
     }
@@ -100,11 +99,12 @@ export function mountCamera({currentModel,choosePhoto,draw,labels}){
       }
       if(guard!==epoch)return;
       lastFrame=captured;
+      for(const segment of evidence?.segments||[])segment.sample(canvas,lastFrameKey,frameAt,captured);
       const triggered=[...hits].filter(id=>counts.get(id)>=2&&!quietFrames.has(id));
       if(evidence&&evidence.actor!==account()?.name){stop("工作组身份已改变，监测已暂停。");return;}
       if(evidence&&triggered.length&&captured&&detector){
         for(const id of triggered)quietFrames.set(id,0);
-        captureEvidence(evidence,{photo:captured,canvas,stream,model:detector,camera:deviceText,frameKey:lastFrameKey,
+        captureEvidence(evidence,{photo:captured,canvas,video,stream,model:detector,camera:deviceText,frameKey:lastFrameKey,
           firstSeenAt:triggered.map(id=>firstSeen.get(id)).sort()[0],frameAt,triggeredAt:new Date().toISOString(),
           classes:triggered,detections}).catch(e=>{if(guard===epoch)stop("证据暂存失败，已暂停监测。"+e.message);});
       }
