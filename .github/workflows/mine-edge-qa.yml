@@ -11,6 +11,9 @@ jobs:
   synthetic-cpu:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      MINE_WORKER_TEST_URL: http://127.0.0.1:18172
     defaults:
       run:
         working-directory: Projects/mine_console
@@ -26,20 +29,32 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Retrieve the public model directory from the deployment branch
+        uses: actions/checkout@v4
+        with:
+          ref: master
+          path: qa-public-model
+          persist-credentials: false
+          fetch-depth: 1
+          sparse-checkout: |
+            toolbox/mine-console/model
       - name: Install CPU runtime and encoder
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
           python -m pip install -r edge/requirements.txt
           npm install --prefix "$RUNNER_TEMP/edge-tools" --no-audit --no-fund wrangler@4.170.0
-      - name: Verify signed-off graph, execute isolated camera and upload tests
-        env:
-          WRANGLER_SEND_METRICS: 'false'
-          MINE_WORKER_TEST_URL: http://127.0.0.1:18172
+      - name: Verify all three model fragments and the complete ONNX graph
+        timeout-minutes: 2
+        run: |
+          python -u edge/prepare_model.py "$RUNNER_TEMP/model" --source-dir "$GITHUB_WORKSPACE/qa-public-model/toolbox/mine-console/model"
+      - name: Start isolated Worker and check its health
+        timeout-minutes: 2
         run: |
           set -euo pipefail
-          python edge/prepare_model.py "$RUNNER_TEMP/model"
           export MINE_EDGE_TEST_PASSWORD="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$MINE_EDGE_TEST_PASSWORD"
+          echo "MINE_EDGE_TEST_PASSWORD=$MINE_EDGE_TEST_PASSWORD" >>"$GITHUB_ENV"
           python - <<'PY'
           import hashlib,json,os,secrets,pathlib
           salt=secrets.token_hex(16)
@@ -48,13 +63,29 @@ jobs:
           dest=pathlib.Path(os.environ["RUNNER_TEMP"])/"edge.env"
           dest.write_text("WORKSPACE_ACCOUNTS='"+json.dumps(accounts)+"'\n")
           PY
-          "$RUNNER_TEMP/edge-tools/node_modules/.bin/wrangler" dev --local --ip 127.0.0.1 --port 18172 --persist-to "$RUNNER_TEMP/edge-db" --env-file "$RUNNER_TEMP/edge.env" --config wrangler.toml >"$RUNNER_TEMP/workerd.log" 2>&1 &
-          worker_pid=$!
-          trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+          setsid "$RUNNER_TEMP/edge-tools/node_modules/.bin/wrangler" dev --local --ip 127.0.0.1 --port 18172 --persist-to "$RUNNER_TEMP/edge-db" --env-file "$RUNNER_TEMP/edge.env" --config wrangler.toml </dev/null >"$RUNNER_TEMP/workerd.log" 2>&1 &
+          worker_pid=$!; echo "$worker_pid" >"$RUNNER_TEMP/mine-edge-worker.pid"
+          echo "Checking local service health"
           for i in {1..50}; do
-            if curl -fsS "$MINE_WORKER_TEST_URL/api/health" >/dev/null 2>&1; then break; fi
-            kill -0 "$worker_pid"
+            if curl --max-time 2 -fsS "$MINE_WORKER_TEST_URL/api/health" >/dev/null 2>&1; then break; fi
+            if ! kill -0 "$worker_pid" 2>/dev/null; then tail -30 "$RUNNER_TEMP/workerd.log"; exit 1; fi
             sleep 1
           done
-          curl -fsS "$MINE_WORKER_TEST_URL/api/health" >/dev/null
-          python edge/acceptance.py --kit "$RUNNER_TEMP/model"
+          curl --max-time 5 -fsS "$MINE_WORKER_TEST_URL/api/health" || { tail -30 "$RUNNER_TEMP/workerd.log"; exit 1; }
+      - name: Exercise CPU inference, capture, upload and process recovery
+        timeout-minutes: 4
+        run: timeout --signal=TERM --kill-after=8 175 python -u -X faulthandler edge/acceptance.py --kit "$RUNNER_TEMP/model"
+      - name: Stop the isolated Worker process group
+        if: always()
+        run: |
+          python -u - <<'PY'
+          import os,signal,time,pathlib
+          pidfile=pathlib.Path(os.environ["RUNNER_TEMP"])/"mine-edge-worker.pid"
+          if pidfile.exists():
+              group=int(pidfile.read_text())
+              for sig in (signal.SIGTERM,signal.SIGKILL):
+                  try:os.killpg(group,sig)
+                  except ProcessLookupError:break
+                  time.sleep(.4)
+          print("Local Worker cleanup finished")
+          PY

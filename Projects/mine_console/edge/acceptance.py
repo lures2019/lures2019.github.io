@@ -1,5 +1,6 @@
 """Finite synthetic video replay and optional authenticated loopback Worker acceptance."""
 import argparse
+import faulthandler
 import json
 import os
 import signal
@@ -27,6 +28,7 @@ def lifecycle(config,root):
     import sqlite3
     results={}
     for sig,kind in ((signal.SIGTERM,"graceful"),(signal.SIGKILL,"hard")):
+        print(f"POSIX lifecycle: {kind}",flush=True)
         c={**config,"state_dir":str(root/kind),"workspace":"http://127.0.0.1:1"}
         path=root/(kind+".json");path.write_text(json.dumps(c),encoding="utf8")
         dbfile=Path(c["state_dir"])/"evidence.sqlite3"
@@ -63,6 +65,8 @@ def main():
     parser.add_argument("--kit",type=Path,help="Approved drivecue-l.onnx + model.json")
     parser.add_argument("--child-config",type=Path,help=argparse.SUPPRESS)
     args=parser.parse_args()
+    if os.environ.get("CI")=="true":
+        faulthandler.dump_traceback_later(55,repeat=True)
     if args.child_config:
         c=load_config(args.child_config)
         if c["source_type"]!="file":raise ValueError("Controlled cue requires an isolated file replay")
@@ -82,11 +86,13 @@ def main():
              "model":str(args.kit/"drivecue-l.onnx"),"manifest":str(args.kit/"model.json"),
              "workspace":api or "http://127.0.0.1:1","account":"driver","password":os.environ.get("MINE_EDGE_TEST_PASSWORD","mine-trial-pass-local")}
         cfgfile=root/"config.json";cfgfile.write_text(json.dumps(cfg),encoding="utf8")
+        print("Loading the verified ONNX graph on CPU",flush=True)
         c=load_config(cfgfile);detector=Detector(c);live=c["workspace"]
         # Keep uploads unreachable during capture; preserve the destination owner in SQLite to replay after recovery.
         c["workspace"]="http://127.0.0.1:1"
         real=run(c,limit=5,detector=detector)
         assert real["inferred"]>=1 and real["frames"]>=2, real
+        print(f"Actual CPU detector completed {real['inferred']} inferences; recording a controlled event",flush=True)
         # Use a controlled positive cue to force archive paths independently from real model accuracy.
         run(c,detector=Cue(c));dbfile=Path(c["state_dir"])/"evidence.sqlite3"
         with closing(open_db(dbfile)) as db:
@@ -104,6 +110,7 @@ def main():
                        (testid,"other-test-owner",raw,photo));db.commit();initialize(db)
             assert db.execute("SELECT state FROM evidence WHERE id=?",(testid,)).fetchone()[0]=="ready"
             if api:
+                print("Checking authenticated upload, exact replay and private archive",flush=True)
                 c["workspace"]=live
                 with db:db.execute("UPDATE evidence SET retry=0")
                 sender=Sender(c,dbfile)
