@@ -1,9 +1,9 @@
 """Build a workgroup briefing from an exported period summary. Optional local Ollama prioritisation."""
 import argparse
 import json
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
-from urllib.request import ProxyHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 LABELS = ("烟支", "低位设备", "头侧设备", "佩戴耳机", "哈欠")
 ACTIONS = {
@@ -12,6 +12,29 @@ ACTIONS = {
     "verify": "安全管理人员对照已核实路径指定责任岗位、到期日和复验材料。",
     "coverage": "设备员核对当班通电、取流和断流日志，登记未覆盖时段。",
 }
+
+
+FACTORS = {
+    "O1":"安全责任与整改","O2":"岗位规程与标准","O3":"排班、生产与休息","O4":"外委与属地交接","O5":"车辆维护与投入",
+    "S1":"当班巡查与纠正","S2":"培训与实操考核","S3":"危险排查与整改","S4":"计划、指令与调度",
+    "P1":"休息与当班适岗状态","P2":"司机对风险的理解","P3":"车型操作与应急技能","P4":"是否同时处理其他任务",
+    "P5":"是否反复省略步骤或冒险","P6":"路面、视距与照明","P7":"车辆状态、视野与告警",
+    "A1":"驾驶操纵","A2":"矿区交通规则","A3":"安全确认与防护","A4":"驾驶中注意转移","A5":"疲劳迹象",
+}
+
+
+def path_rows(rows, confirmed):
+    result = []
+    for row in rows:
+        nodes = row["nodes"]
+        if not isinstance(nodes, list) or not 2 <= len(nodes) <= len(FACTORS) or any(node not in FACTORS for node in nodes):
+            raise ValueError("报告路径含未知因素，请核对原始汇总版本。")
+        events = count(row["events"])
+        rank = count(row["rank"])
+        if not 0 < events <= confirmed or not rank:
+            raise ValueError("路径支持事件数或名次无效。")
+        result.append(f"| {rank} | " + " → ".join(FACTORS[node] for node in nodes) + f" | {events} |")
+    return result
 
 
 def count(value):
@@ -62,7 +85,6 @@ def prioritise(model, totals, classes, options):
                              ensure_ascii=False)}]}
     req = Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
                   headers={"Content-Type": "application/json"})
-    from urllib.request import HTTPRedirectHandler
     class LocalOnly(HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             raise ValueError("本地模型服务发生重定向。")
@@ -82,7 +104,11 @@ def main():
     args = parser.parse_args()
     if args.summary.stat().st_size > 4 * 1024 * 1024 or args.summary.resolve() == args.out.resolve():
         parser.error("请选择工作台导出的汇总文件，并另选输出文件。")
-    dates, totals, classes, options = extract(json.loads(args.summary.read_text(encoding="utf-8-sig")))
+    source = json.loads(args.summary.read_text(encoding="utf-8-sig"))
+    dates, totals, classes, options = extract(source)
+    cutoff = datetime.fromisoformat(source["asOf"].replace("Z", "+00:00"))
+    if cutoff.utcoffset() is None:
+        parser.error("统计截止时刻须含时区。")
     method = "按工作规则排列"
     if args.ollama:
         try:
@@ -91,12 +117,19 @@ def main():
         except (OSError, ValueError, KeyError, TypeError) as exc:
             method = "本地模型未返回有效顺序，采用工作规则"
             print(method, type(exc).__name__)
-    lines = ["# 运输安全交班草稿", "", f"统计期间为 {dates[0]} 至 {dates[1]}（北京时间）。",
+    lines = ["# 运输安全交班草稿" + ("（合成示例）" if source.get("syntheticExample") is True else ""), "", f"统计期间为 {dates[0]} 至 {dates[1]}（北京时间）。",
+             f"汇总采用 {cutoff.isoformat()} 时可见的记录与结论。",
              f"共有 {totals['total']} 起已登记事件，其中已确认 {totals['confirmed']} 起，"
              f"已排除 {totals['excluded']} 起，待核实 {totals['pending']} 起。", "",
              "| 已确认类别 | 涉及事件数 |", "| --- | ---: |"]
     lines += [f"| {label} | {n} |" for label, n in zip(LABELS, classes)]
-    lines += ["", "同一事件可涉及多类。设备覆盖情况需另行核对。", "", f"## 建议跟进事项（{method}）", ""]
+    lines += ["", "同一事件可涉及多类。设备覆盖情况需另行核对。", "", "## 有现场材料支持的路径", ""]
+    ranked = path_rows(source["paths"], totals["confirmed"])
+    if ranked:
+        lines += ["| 名次 | 核实路径 | 独立事件数 |", "| ---: | --- | ---: |", *ranked]
+    else:
+        lines.append("本期尚无人工核实且仍有效的路径。")
+    lines += ["", f"## 建议跟进事项（{method}）", ""]
     lines += [f"{i}. {ACTIONS[key]}" for i, key in enumerate(options, 1)]
     lines += ["", "安全员核定后填入责任岗位、期限与复验方式，再通过工作台登记。", ""]
     args.out.write_text("\n".join(lines), encoding="utf-8")

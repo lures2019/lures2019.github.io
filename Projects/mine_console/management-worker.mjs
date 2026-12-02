@@ -74,6 +74,30 @@ function compact(entry){
   const {kind,classId,status,revision,at,routeId,nodes}=entry;
   return {kind,classId,status,revision,at,verified:true,...kind==="path"?{routeId,nodes}:{}};
 }
+const routeIndexKey=(routeId,e)=>"routeOccurrence:"+routeId+":"+e.frameAt+":"+e.id;
+async function ensureRouteIndex(storage){
+  if(await storage.get("management:route-indexed-v1"))return;
+  const prefix="eventReviewFacts:";
+  const cursor=await storage.get("management:route-cursor");
+  for await(const page of batches(storage,prefix,cursor?{startAfter:cursor}:{})){
+    if(!page.size)break;
+    const patch={};
+    for(const [key,entry] of page){
+      if(entry.kind!=="path"||entry.status!=="supported")continue;
+      const id=key.slice(prefix.length).split(":")[0];
+      const info=(await storage.get("cam:"+id))?.info;
+      if(info)patch[routeIndexKey(entry.routeId,info)]=brief(info);
+    }
+    await storage.put({...patch,"management:route-cursor":[...page.keys()].at(-1)});
+  }
+  await storage.put("management:route-indexed-v1",true);
+}
+async function supportedAt(storage,event,route,params){
+  const history=[];
+  for await(const page of batches(storage,"eventReviewFacts:"+event.id+":"))history.push(...page.values());
+  const result=managementReport([event],[{eventId:event.id,revision:history.at(-1)?.revision||0,history}],params);
+  return result.paths.some(row=>row.routeId===route);
+}
 async function saveReview(storage,id,request,actor){
   const input=await body(request,12288);
   return storage.transaction(async tx=>{
@@ -89,6 +113,7 @@ async function saveReview(storage,id,request,actor){
     if(Object.hasOwn(input,"routeId")||Object.hasOwn(input,"pathStatus")){
       if(!sequences.has(input.routeId)||!pathStates.has(input.pathStatus))return fail("请选择内置核查路径及核实结论。");
       if(input.pathStatus==="supported"&&(await tx.get(statusKey))!=="confirmed")return fail("请先确认本事件对应类别，再用现场材料核实路径。",409);
+      if(input.pathStatus==="supported")await tx.put(routeIndexKey(input.routeId,info),brief(info));
       Object.assign(entry,{kind:"path",routeId:input.routeId,nodes:sequences.get(input.routeId),status:input.pathStatus,
         advice:measuredText(input.advice,"下一步安排",600,false)});
     }else{
@@ -138,15 +163,19 @@ async function eventsForReport(storage,params){
   return managementReport([...events.values()],reviews,params);
 }
 async function listEvents(storage,url,params){
-  const {window,asOf}=params,low="occurrence:"+window.start,high="occurrence:"+window.endExclusive;
+  const {window,asOf}=params,route=url.searchParams.get("route");
+  if(route&&!sequences.has(route))return fail("未知的核查路径。");
+  if(route)await ensureRouteIndex(storage);
+  const prefix=route?"routeOccurrence:"+route+":":"occurrence:";
+  const low=prefix+window.start,high=prefix+window.endExclusive;
   const before=url.searchParams.get("before");
-  if(before&&(!/^occurrence:\d{4}-\d{2}-\d{2}T[\d:.]+Z:[0-9a-f-]{36}$/.test(before)||before<low||before>=high))return fail("事件翻页位置无效。");
+  if(before&&(!before.startsWith(prefix)||!/^\d{4}-\d{2}-\d{2}T[\d:.]+Z:[0-9a-f-]{36}$/.test(before.slice(prefix.length))||before<low||before>=high))return fail("事件翻页位置无效。");
   const rows=[];
   let end=before||high;
   while(rows.length<26){
-    const page=await storage.list({prefix:"occurrence:",start:low,end,reverse:true,limit:48});
+    const page=await storage.list({prefix,start:low,end,reverse:true,limit:48});
     for(const [key,event] of page){
-      if(event.frameAt<=asOf&&event.receivedAt<=asOf)rows.push([key,event]);
+      if(event.frameAt<=asOf&&event.receivedAt<=asOf&&(!route||await supportedAt(storage,event,route,params)))rows.push([key,event]);
       if(rows.length===26)break;
     }
     if(page.size<48)break;

@@ -1,0 +1,146 @@
+{
+  "syntheticExample": true,
+  "window": {
+    "period": "month",
+    "anchor": "2026-12-02",
+    "from": "2026-12-01",
+    "to": "2026-12-31",
+    "start": "2026-11-30T16:00:00.000Z",
+    "endExclusive": "2026-12-31T16:00:00.000Z",
+    "timeZone": "Asia/Shanghai"
+  },
+  "asOf": "2026-12-02T03:00:00.000Z",
+  "periodClosed": false,
+  "events": {
+    "total": 30,
+    "confirmed": 6,
+    "excluded": 3,
+    "pending": 21,
+    "mixedPending": 1
+  },
+  "asOfPeriodClose": {
+    "total": 30,
+    "confirmed": 6,
+    "excluded": 3,
+    "pending": 21,
+    "mixedPending": 1
+  },
+  "classes": [
+    {
+      "classId": 0,
+      "triggered": 6,
+      "confirmed": 2,
+      "excluded": 0,
+      "pending": 4,
+      "uncertain": 0
+    },
+    {
+      "classId": 1,
+      "triggered": 6,
+      "confirmed": 1,
+      "excluded": 1,
+      "pending": 4,
+      "uncertain": 0
+    },
+    {
+      "classId": 2,
+      "triggered": 6,
+      "confirmed": 1,
+      "excluded": 1,
+      "pending": 4,
+      "uncertain": 0
+    },
+    {
+      "classId": 3,
+      "triggered": 6,
+      "confirmed": 1,
+      "excluded": 1,
+      "pending": 4,
+      "uncertain": 0
+    },
+    {
+      "classId": 4,
+      "triggered": 7,
+      "confirmed": 1,
+      "excluded": 0,
+      "pending": 6,
+      "uncertain": 0
+    }
+  ],
+  "paths": [
+    {
+      "rank": 1,
+      "routeId": "CK-01",
+      "events": 2,
+      "nodes": [
+        "O4",
+        "S1",
+        "A4"
+      ]
+    },
+    {
+      "rank": 1,
+      "routeId": "CK-02",
+      "events": 2,
+      "nodes": [
+        "O3",
+        "P1",
+        "A5"
+      ]
+    }
+  ],
+  "pathEvidenceEvents": 4,
+  "confirmedWithoutSupportedPath": 2,
+  "activity": {
+    "reviewedEvents": 9,
+    "earlierEvents": 0,
+    "changes": 13,
+    "lateReviewedEvents": 0
+  },
+  "lag": {
+    "reviewedEvents": 9,
+    "missing": 21,
+    "clockConflicts": 0,
+    "p50Hours": 1.0666666666666667,
+    "p90Hours": 1.1333333333333333
+  },
+  "recommendations": [
+    {
+      "kind": "review",
+      "count": 22,
+      "text": "逐项核对待审类别的原图、短片和当班记录，并登记复核结论。"
+    },
+    {
+      "kind": "material",
+      "count": 2,
+      "text": "有已确认事件缺少核实路径。请调取当班材料，记录支持或排除的理由。"
+    },
+    {
+      "kind": "path",
+      "count": 2,
+      "text": "对齐承包单位与属地的岗位授权、交接和联合检查。安排责任岗位复查并记录复验结果。",
+      "routeIds": [
+        "CK-01"
+      ]
+    },
+    {
+      "kind": "path",
+      "count": 2,
+      "text": "对齐排班、实际签到、休息和替班记录。安排责任岗位复查并记录复验结果。",
+      "routeIds": [
+        "CK-02"
+      ]
+    }
+  ],
+  "coverage": {
+    "known": false,
+    "eventRate": null,
+    "reason": "尚无完整的值守覆盖、驾驶工时和里程分母。仅统计已登记事件。"
+  },
+  "quality": {
+    "invalidEvents": 0,
+    "duplicateEvents": 0,
+    "invalidReviewEntries": 0,
+    "clockOrderConflicts": 0
+  }
+}
