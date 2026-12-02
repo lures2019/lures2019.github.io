@@ -39,7 +39,27 @@ function nativeBoxes(rows,model,bitmap){
   });
 }
 
-export function mountCamera({currentModel,choosePhoto,draw,labels}){
+// Native camera engines return candidates at the frozen threshold.
+// Lower-threshold replay must use the unfiltered graph outputs in the web engine.
+export async function recordingDetector(model,threshold) {
+  let engine=null;
+  if(threshold>=model.threshold){
+    try{engine=await selectEngine(model);}catch{ /* Device acceleration is optional. */ }
+  }
+  async function close(){
+    const previous=engine;engine=null;
+    try{await previous?.release?.();}catch{ /* The device may already have released the session. */ }
+  }
+  return {close,async detect(bitmap){
+    if(engine){
+      try{return nativeBoxes(await engine.run(bitmap),{threshold},bitmap);}
+      catch{await close();}
+    }
+    return inference.detectImage(bitmap,threshold);
+  }};
+}
+
+export function mountCamera({currentModel,canStart=()=>true,choosePhoto,draw,labels}){
   const get=id=>document.getElementById(id);
   const video=get("cameraVideo"),preview=get("cameraOverlay"),state=get("cameraStatus");
   const bridge=get("cameraBridgeLive"),liveView=get("cameraLive"),resultView=get("cameraResult");
@@ -202,6 +222,7 @@ export function mountCamera({currentModel,choosePhoto,draw,labels}){
     }finally{image?.close();inFlight=false;if(!running)get("cameraStart").disabled=false;}
   }
   get("cameraStart").onclick=async()=>{
+    if(!canStart()){state.textContent="请先完成当前分析，再启动实时摄像头。";return;}
     if(running)return;
     if(inFlight){state.textContent="正在释放上一帧，请稍候再启动。";return;}
     running=true;const guard=++epoch;

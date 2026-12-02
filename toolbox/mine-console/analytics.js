@@ -1,6 +1,7 @@
 import {names} from "./paths.js";
 import {STATUS_LABELS} from "./store.js";
 import {localDay, periodReport} from "./worklists.js";
+import {listVideoRuns,videoEventTotals} from "./video-ledger.js";
 
 const DAY = 86400000;
 const PAGE = 12;
@@ -77,9 +78,67 @@ function metricButton(label, counts, click) {
   return item;
 }
 
+// Video events have their own occurrence date and unit. The image charts above
+// continue to follow registration dates and workspace scope.
+function attachVideoSummary() {
+  const card=node("article",null,"an-panel video-audit-summary");
+  card.id="videoEventReport";
+  const header=node("div",null,"an-title"),text=node("div");
+  text.append(node("h2","录像复核事件"),node("p","本机已确认的事件，按首次出现的北京时间归期。"));
+  const open=node("a","打开录像复核 →");
+  open.href="#videoRecords";
+  open.addEventListener("click",event=>{
+    event.preventDefault();
+    document.querySelector("body > nav [data-tab=capture]").click();
+    const records=$("videoRecords");
+    records.scrollIntoView({block:"start"});$("videoHistory").focus({preventScroll:true});
+  });
+  header.append(text,open);
+  const controls=node("div",null,"video-report-controls");
+  const period=node("select"),date=node("input");
+  for(const [key,label] of [["all","全部日期"],["day","日"],["week","周"],["month","月"],["quarter","季度"],["year","年"]]) period.add(new Option(label,key));
+  date.type="date";date.value=new Date(Date.now()+8*3600000).toISOString().slice(0,10);
+  const rangeLabel=node("label","统计周期"),dateLabel=node("label","参照日期");
+  rangeLabel.append(period);dateLabel.append(date);dateLabel.hidden=true;
+  controls.append(rangeLabel,dateLabel);
+  const count=node("p",null,"video-report-total");count.setAttribute("role","status");
+  const list=node("dl",null,"video-report-classes");
+  const unknown=node("details"),unknownSummary=node("summary"),unknownBody=node("p");
+  unknown.append(unknownSummary,unknownBody);
+  card.append(header,controls,count,list,unknown);
+  $("anDrill").after(card);
+  let revision=0;
+  async function redraw() {
+    const current=++revision;
+    dateLabel.hidden=period.value==="all";
+    try {
+      const runs=await listVideoRuns();
+      if(current!==revision) return;
+      const result=videoEventTotals(runs,period.value,date.value);
+      const window=result.window;
+      const label=window?(window.from===window.to?window.from:window.from+" 至 "+window.to):"全部已知日期";
+      count.replaceChildren(node("strong",result.total.toLocaleString("zh-CN")),node("span","次已确认 · "+label));
+      list.replaceChildren(...names.map((name,i)=>{
+        const row=node("div");row.append(node("dt",name),node("dd",result.counts[i]+" 次"));return row;
+      }));
+      unknown.hidden=!result.unknown;
+      unknownSummary.textContent="另有 "+result.unknown+" 次已确认事件缺拍摄时间";
+      const distribution=names.flatMap((name,i)=>result.unknownCounts[i]?[name+" "+result.unknownCounts[i]+" 次"]:[]);
+      unknownBody.textContent="跨全部日期："+distribution.join("、")+"。可在录像记录中补录拍摄起始时间。";
+    } catch(error) {
+      if(current!==revision) return;
+      count.textContent="无法读取本机录像统计。"+error.message;list.replaceChildren();unknown.hidden=true;
+    }
+  }
+  period.addEventListener("change",redraw);date.addEventListener("change",redraw);
+  globalThis.addEventListener("mine-video-ledger-change",()=>{if(!$("analytics").hidden) redraw();});
+  return redraw;
+}
+
 class Analytics {
   constructor() {
     this.graphs=new Map(); this.mode=null; this.offset=0; this.selected=null; this.casePage=0; this.pageSize=20; this.rev=0;
+    this.drawVideoSummary=attachVideoSummary();
     for (const id of ["anFrom","anTo","anUnit"]) $(id).addEventListener("change",()=>this.reset());
     $("anAll").onclick=()=>{ $("anFrom").value=""; $("anTo").value=""; this.reset(); };
     $("anRecent").onclick=()=>{
@@ -107,6 +166,7 @@ class Analytics {
     }
     this.rows=rows; this.mode=mode; this.open=open; this.scope=scope;
     $("analysisLedger").textContent=scope;
+    this.drawVideoSummary();
     this.draw();
   }
   select(type, key, label) {

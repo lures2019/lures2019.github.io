@@ -115,9 +115,11 @@ function prepareLocal(bitmap) {
   } finally {canvas.width=canvas.height=1;}
 }
 
-async function detectLocal(bitmap) {
+async function detectLocal(bitmap, threshold) {
   if (!active) throw new Error("请先等默认模型准备完成。");
   if (busy) throw new Error("请等待当前识别或模型载入完成。");
+  const cutoff = threshold ?? active.meta.threshold;
+  if (!Number.isFinite(cutoff) || cutoff < 0.01 || cutoff > 1) throw Error("置信度阈值超出范围。");
   const w=bitmap.width, h=bitmap.height;
   busy = true;
   let input, result;
@@ -130,7 +132,7 @@ async function detectLocal(bitmap) {
     const detections=[];
     for (let i=0; i<result.scores.data.length; i++) {
       const classId = Number(result.labels.data[i]), score = result.scores.data[i];
-      if (classId<0 || classId>=5 || !(score>=active.meta.threshold)) continue;
+      if (classId<0 || classId>=5 || !(score>=cutoff)) continue;
       const coords = result.boxes.data.subarray(i*4,i*4+4);
       const box = Array.from(coords,(v,j) => j%2
         ? Math.min(h, Math.max(0,(v-top)*h/nh)) : Math.min(w,Math.max(0,(v-left)*w/nw)));
@@ -188,14 +190,14 @@ export async function loadDetector(manifestFile, onnxFile) {
   return meta;
 }
 
-async function onBitmap(command,bitmap) {
-  if (!useWorker()) return command==="prepare"?prepareLocal(bitmap):detectLocal(bitmap);
+async function onBitmap(command,bitmap,threshold) {
+  if (!useWorker()) return command==="prepare"?prepareLocal(bitmap):detectLocal(bitmap,threshold);
   // Keep the original bitmap available for displaying the boxes in the UI.
   const clone = await createImageBitmap(bitmap);
-  try { return await remote(command,[clone],[clone]); }
+  try { return await remote(command,[clone,threshold],[clone]); }
   finally { clone.close(); }
 }
-export const detectImage=bitmap=>onBitmap("detect",bitmap);
+export const detectImage=(bitmap,threshold)=>onBitmap("detect",bitmap,threshold);
 export const prepareCameraTensor=bitmap=>onBitmap("prepare",bitmap);
 async function releasePhotoSession(sha){
   if(busy||active?.meta.sha256!==sha||!active.file||!active.session)return;
@@ -209,7 +211,7 @@ if (typeof DedicatedWorkerGlobalScope !== "undefined" && self instanceof Dedicat
     const {id,command,args} = data;
     try {
       const value = command === "load" ? await loadLocal(...args) : command==="idle"?await releasePhotoSession(args[0]):
-        command==="prepare"?prepareLocal(args[0]):await detectLocal(args[0]);
+        command==="prepare"?prepareLocal(args[0]):await detectLocal(args[0],args[1]);
       self.postMessage({id,value},command==="prepare"?[value.data.buffer]:[]);
     } catch (error) {
       self.postMessage({id,error:String(error?.message ?? error)});

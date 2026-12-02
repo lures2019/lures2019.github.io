@@ -1,6 +1,7 @@
 import * as db from "./workspace.js";
 import {detectorCatalog} from "./default-model.js";
 import {mountCamera} from "./camera.js";
+import {mountVideoReview} from "./video-review.js";
 import {evidencePanel,releaseEvidenceView,sendPending} from "./camera-evidence.js";
 import {fieldRoutes} from "./field-routes-data.js";
 import {renderDashboard} from "./dashboard.js";
@@ -27,7 +28,7 @@ async function showEvent(id){
 window.addEventListener("mine-review-event",e=>perform(()=>showEvent(e.detail)));
 when("openManagementReport","click",()=>{displayTab("analytics");$("mgPanel").scrollIntoView({block:"start"});});
 let tab="overview", rows=[], active=null, branch="ALL", model=null, photo=null;
-let inputsLocked=false, noticeTimer, cameraController;
+let inputsLocked=false, noticeTimer, cameraController,videoReview;
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n}
 function btn(text,action,cls="secondary"){const n=el("button",text,cls);n.type="button";n.addEventListener("click",()=>perform(action));return n}
 function info(message){$("notice").textContent=message;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{$("notice").textContent=""},6500)}
@@ -70,7 +71,7 @@ async function digest(blob){
  if(!blob.size||blob.size>IMAGE_LIMITS.bytes)throw Error("请选择 64 MiB 以内的 JPEG、PNG 或 WebP。");
  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
 }
-function displayTab(value){if(inputsLocked && value!=="capture"){info("正在处理图片，完成后即可切换。");return}if(tab==="cases" && value!=="cases")analyticsOrigin=null;if(value!=="capture")cameraController?.stop();tab=value;for(const s of ["overview","capture","cases","map","analytics","reports"])$(s).hidden=value!==s;
+function displayTab(value){if(inputsLocked && value!=="capture"){info(videoReview?.busy()?"请先完成或取消录像分析，再切换页面。":"正在处理图片，完成后即可切换。");return}if(tab==="cases" && value!=="cases")analyticsOrigin=null;if(value!=="capture"){cameraController?.stop();$("videoPlayer").pause();}tab=value;for(const s of ["overview","capture","cases","map","analytics","reports"])$(s).hidden=value!==s;
  if(value==="analytics"){renderAnalytics(rows,mode,focusCase,modeLabel());management.refresh();}
  if(value==="capture" && mode==="field")ensureDefault();
  if(value==="map")renderMap();
@@ -594,6 +595,7 @@ function updateDetectorControls(){
  for(const id of ["photo","snap","runDark"])$(id).disabled=inputsLocked;
  for(const id of ["modelChoice","localModel","retryModel","modelInfo","weights"])$(id).disabled=inputsLocked||Boolean(loadingModel);
  $("infer").disabled=inputsLocked||Boolean(loadingModel)||!model||!photo;
+ videoReview?.update();
  updateContext();
 }
 function lockInput(value){inputsLocked=value;updateDetectorControls()}
@@ -844,7 +846,8 @@ window.addEventListener("mine-session-changed",()=>perform(workspaceChanged));
 setInterval(()=>{if(db.account()&&!document.hidden&&!inputsLocked&&["overview","analytics"].includes(tab))refresh().catch(()=>{});},15000);
 window.addEventListener("focus",()=>{if(!inputsLocked&&["overview","analytics"].includes(tab))perform(refresh)});
 if(!inAndroidApp&&"serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
-cameraController=mountCamera({currentModel:()=>!inputsLocked&&!loadingModel&&model,choosePhoto:chooseCaptureFile,draw,labels:names});
+cameraController=mountCamera({currentModel:()=>!inputsLocked&&!loadingModel&&model,canStart:()=>!inputsLocked,choosePhoto:chooseCaptureFile,draw,labels:names});
+videoReview=mountVideoReview({currentModel:()=>loadingModel?null:model,unavailable:()=>inputsLocked||cameraController.busy(),lock:lockInput,actor:()=>db.account()?.name||"本机复核",labels:names});
 $("snapOption").hidden=!(/Android|iPhone|iPad/i.test(navigator.userAgent)||navigator.userAgentData?.mobile===true);
 reflectWorkspace();
 let galleryPage=1,galleryTicket=0;
@@ -870,6 +873,7 @@ async function showGallery(page=1){
 when("openGallery","click",()=>showGallery());when("closeGallery","click",()=>$("galleryDialog").close());
 when("galleryPrev","click",()=>showGallery(galleryPage-1));when("galleryNext","click",()=>showGallery(galleryPage+1));
 function openLinkedView(){
+ if(["#videoPanel","#videoRecords"].includes(location.hash)){displayTab("capture");document.querySelector(location.hash).scrollIntoView();return;}
  if(location.hash==="#cameraPanel"){displayTab("capture");$("cameraPanel").scrollIntoView();return;}
  if(location.hash==="#public-gallery")return showGallery();
  if(location.hash==="#detect")return startDetection();
@@ -878,6 +882,9 @@ function openLinkedView(){
  if(location.hash==="#risk-map")displayTab("map");
 }
 window.addEventListener("hashchange",()=>perform(openLinkedView));
+for(const link of document.querySelectorAll('a[href="#videoRecords"],a[href="#videoPanel"]')){
+ link.addEventListener("click",e=>{if(location.hash===link.hash){e.preventDefault();openLinkedView();}});
+}
 // A native select keeps its system picker. Show the full selected value when its closed face is too narrow.
 function followSelectLabels(){
  const measure=document.createElement("canvas").getContext("2d"),seen=new WeakSet();

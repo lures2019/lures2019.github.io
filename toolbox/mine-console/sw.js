@@ -1,7 +1,8 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261202-r20";
+const CACHE = PREFIX+"20261202-r21";
 const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./camera-evidence.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
+shell.push("./video-review.js","./video-ledger.js","./video-fingerprint.js","./vendor/sha256.min.js","./vendor/LICENSE-js-sha256.txt");
 shell.push("./field-ui.css","./mobile-field.css","./field-theme.css","./field-routes-data.js","./field-routes.js");
 shell.push("./baseline-models.js","./archive-directory.js","./event-archive.js","./vendor/fflate-zip.js","./vendor/LICENSE-fflate.txt");
 shell.push("./management-panel.js","./management.css","./event-review.js","./event-review.css","./management-metrics.js");
@@ -20,7 +21,7 @@ self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(
 self.addEventListener("activate", event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
  // These releases shipped the same runtime files.
- const previous=["r19","r18","r17","r16","r15","r14","r13","r12","r11","r10","r9"].map(version=>PREFIX+"20261202-"+version).find(k=>keys.includes(k));
+ const previous=["r20","r19","r18","r17","r16","r15","r14","r13","r12","r11","r10","r9"].map(version=>PREFIX+"20261202-"+version).find(k=>keys.includes(k));
  if(previous){
   const from=await caches.open(previous), to=await caches.open(CACHE);
   for(const path of runtime){
