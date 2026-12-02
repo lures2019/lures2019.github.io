@@ -24,7 +24,11 @@ jobs:
       - name: Package the generated blog
         run: |
           mkdir -p "$RUNNER_TEMP/treehouse-pages"
-          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/treehouse-pages"
+          # The upload directory starts with public non-hidden files only.
+          git archive HEAD | tar --exclude='.*' --exclude='*/.*' -xf - -C "$RUNNER_TEMP/treehouse-pages"
+          install -D -m 0644 .well-known/assetlinks.json "$RUNNER_TEMP/treehouse-pages/.well-known/assetlinks.json"
+          jq -e 'any(.[]; .target.package_name == "io.github.lures2019.mineconsole" and (.target.sha256_cert_fingerprints | length > 0))' "$RUNNER_TEMP/treehouse-pages/.well-known/assetlinks.json" > /dev/null
+          test -z "$(find "$RUNNER_TEMP/treehouse-pages" -path '*/.*' ! -path "$RUNNER_TEMP/treehouse-pages/.well-known" ! -path "$RUNNER_TEMP/treehouse-pages/.well-known/assetlinks.json" -print -quit)"
           test -s "$RUNNER_TEMP/treehouse-pages/index.html"
           test -s "$RUNNER_TEMP/treehouse-pages/private/index.html"
       - name: Add a snapshot of the visit counts
@@ -43,6 +47,8 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/treehouse-pages
+          # The packaging step allows exactly one hidden file for Android verification.
+          include-hidden-files: true
 
   deploy:
     needs: package

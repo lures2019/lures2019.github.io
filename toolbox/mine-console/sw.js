@@ -1,5 +1,5 @@
 const PREFIX = "mine-console-"+new URL(self.registration.scope).pathname+"-";
-const CACHE = PREFIX+"20261202-r7";
+const CACHE = PREFIX+"20261202-r8";
 const shell = ["./","./index.html","./guide/","./guide/index.html","./app.js","./paths.js","./infer.js","./default-model.js","./store.js","./worklists.js","./app.css","./risk-tree.js","./risk-tree.css","./risk-catalog.js","./dashboard.js","./dashboard.css","./workspace.js","./camera.js","./image-input.js","./mine-night.webp","./haul-truck.webp","./manifest.webmanifest","./icon192.png","./icon512.png"];
 shell.push("./analytics.js","./analytics.css","./vendor/echarts.min.js","./vendor/LICENSE-echarts.txt","./vendor/NOTICE-echarts.txt");
 shell.push("./field-routes-data.js","./field-routes.js");
@@ -14,7 +14,7 @@ self.addEventListener("message",event=>{
  if(event.data!=="prepare-runtime"||!event.ports[0])return;
  event.waitUntil((async()=>{try{const c=await caches.open(CACHE);await c.addAll(runtime);event.ports[0].postMessage("ok")}catch{event.ports[0].postMessage("error")}})());
 });
-self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(shell))));
+self.addEventListener("install", event=>event.waitUntil(caches.open(CACHE).then(c=>c.addAll(shell.map(path=>new Request(new URL(path,self.registration.scope),{cache:"reload"}))))));
 self.addEventListener("activate",event=>event.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(PREFIX)&&k!==CACHE).map(k=>caches.delete(k))))])));
 self.addEventListener("fetch", event=>{
  const req=event.request,url=new URL(req.url),scope=self.registration.scope;

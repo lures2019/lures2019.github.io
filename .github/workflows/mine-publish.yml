@@ -32,6 +32,7 @@ jobs:
 
           const worker="https://mine-console-workspace.vault-cloud.workers.dev/api/publication-relay";
           const api="https://api.github.com/repos/lures2019/lures2019.github.io";
+          const archiveBranch="mine-approved-media";
           const maxSize=900*1024;
           const shaPattern=/^[0-9a-f]{64}$/;
           const gitHeaders={
@@ -72,14 +73,35 @@ jobs:
             return Buffer.concat(chunks,length);
           }
           const sha256=data=>createHash("sha256").update(data).digest("hex");
+          async function readHead(branch){
+            const response=await send(api+"/git/ref/heads/"+branch,{headers:gitHeaders});
+            if(response.status===404)return null;
+            const head=await ok(response,"Read repository branch").json();
+            if(head.ref!=="refs/heads/"+branch||head.object?.type!=="commit"||!(/^[0-9a-f]{40}$/).test(head.object.sha))throw Error("Unexpected branch reference");
+            return head.object.sha;
+          }
+          let archiveReady=false;
+          async function ensureArchive(){
+            if(archiveReady)return;
+            if(!await readHead(archiveBranch)){
+              const sha=await readHead("master");
+              if(!sha)throw Error("Source branch unavailable");
+              const created=await send(api+"/git/refs",{method:"POST",headers:{...gitHeaders,"Content-Type":"application/json"},
+                body:JSON.stringify({ref:"refs/heads/"+archiveBranch,sha})});
+              if(!created.ok&&![409,422].includes(created.status))ok(created,"Create archive branch");
+              if(!await readHead(archiveBranch))throw Error("Archive branch unavailable");
+            }
+            archiveReady=true;
+          }
           async function publish(digest){
             if(typeof digest!=="string"||!shaPattern.test(digest))throw Error("Invalid image digest");
-            const data=await imageBytes(await relay("image/"+digest));
+            const data=await imageBytes(await relay("image/"+digest+"?branch="+archiveBranch));
             if(sha256(data)!==digest)throw Error("Image digest mismatch");
             const gitBlob=createHash("sha1").update("blob "+data.length+"\0").update(data).digest("hex");
+            await ensureArchive();
             const path="approved-images/"+digest+".jpg",url=api+"/contents/"+path;
             async function exists(){
-              const response=await send(url+"?ref=master",{headers:gitHeaders});
+              const response=await send(url+"?ref="+archiveBranch,{headers:gitHeaders});
               if(response.status===404)return false;
               const item=await ok(response,"Read repository file").json();
               if(item.type!=="file"||item.path!==path||item.sha!==gitBlob||item.size!==data.length||
@@ -89,12 +111,12 @@ jobs:
             }
             if(!await exists()){
               const saved=await send(url,{method:"PUT",headers:{...gitHeaders,"Content-Type":"application/json"},
-                body:JSON.stringify({message:"Publish an authorized mine workspace image",branch:"master",content:data.toString("base64")})});
+                body:JSON.stringify({message:"Publish an authorized mine workspace image",branch:archiveBranch,content:data.toString("base64")})});
               // Concurrent creation or a lost acknowledgement is safe to retry.
               if(!saved.ok&&![409,422].includes(saved.status))ok(saved,"Create repository file");
               if(!await exists())throw Error("Repository did not confirm the image");
             }
-            await relay("ack/"+digest,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gitBlob})});
+            await relay("ack/"+digest,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gitBlob,branch:archiveBranch})});
           }
           async function run(){
             if(process.env.GITHUB_EVENT_NAME==="push"){
@@ -103,7 +125,7 @@ jobs:
               console.log("Authenticated relay health check passed. Pending images:",health.pending);
               return;
             }
-            const {items}=await (await relay("queue")).json();
+            const {items}=await (await relay("queue?branch="+archiveBranch)).json();
             if(!Array.isArray(items)||items.length>5)throw Error("Invalid relay batch");
             if(items.length){
               const repo=await ok(await send(api,{headers:gitHeaders}),"Read repository identity").json();
@@ -121,10 +143,11 @@ jobs:
           // Keep response bodies, bearer credentials and image data out of CI logs.
           function safeMessage(err){
             const value=String(err?.message||"");
-            return /^(?:OIDC|Relay|Read repository file|Create repository file|Read repository identity) returned HTTP \d{3}$/.test(value)||
+            return /^(?:OIDC|Relay|Read repository file|Create repository file|Read repository identity|Read repository branch|Create archive branch) returned HTTP \d{3}$/.test(value)||
               ["OIDC token missing","Invalid image type","Image exceeds size limit","Image is empty","Invalid image digest",
                "Image digest mismatch","Existing repository file does not match","Repository did not confirm the image",
-               "Invalid relay health response","Invalid relay batch","Repository identity mismatch"].includes(value)?value:"Request failed";
+               "Invalid relay health response","Invalid relay batch","Repository identity mismatch","Unexpected branch reference",
+               "Source branch unavailable","Archive branch unavailable"].includes(value)?value:"Request failed";
           }
           try{await run()}catch(err){console.error(safeMessage(err));process.exitCode=1}
           NODE

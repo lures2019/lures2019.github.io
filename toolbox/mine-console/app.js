@@ -562,7 +562,7 @@ when("publicationSubmit","click",async()=>{
  button.disabled=true;
  let image;
  try{
-   image=await createImageBitmap(file,{resizeWidth:768,resizeQuality:"high"});
+   image=(await bitmap(file)).bm;
    const canvas=document.createElement("canvas");
    const size=Math.min(1,900/Math.max(image.width,image.height));
    canvas.width=Math.max(1,Math.round(image.width*size));canvas.height=Math.max(1,Math.round(image.height*size));
@@ -593,7 +593,7 @@ async function showGallery(page=1){
    galleryPage=entries.page;
    for(const item of entries.items){
      if(!/^[a-f0-9]{64}$/.test(item.sha))continue;
-     const file="https://raw.githubusercontent.com/lures2019/lures2019.github.io/master/approved-images/"+item.sha+".jpg";
+     const file="https://raw.githubusercontent.com/lures2019/lures2019.github.io/mine-approved-media/approved-images/"+item.sha+".jpg";
      const link=el("a"),img=el("img");link.href=file;link.target="_blank";link.rel="noopener noreferrer";
      img.loading="lazy";img.alt="公开图片，另开查看原尺寸";img.src=file;link.append(img,el("small",date(item.publishedAt)));grid.append(link);
    }
