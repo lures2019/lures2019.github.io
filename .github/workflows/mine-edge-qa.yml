@@ -4,6 +4,10 @@ on:
     branches: [mine-models-20261202]
     paths:
       - 'Projects/mine_console/edge/**'
+      - 'Projects/mine_console/*.mjs'
+      - 'Projects/mine_console/web/*.js'
+      - 'Projects/mine_console/web/vendor/ort*'
+      - 'Projects/mine_console/wrangler.toml'
       - '.github/workflows/mine-edge-qa.yml'
 permissions:
   contents: read
