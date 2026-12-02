@@ -408,6 +408,14 @@ function lockInput(value){inputsLocked=value;updateDetectorControls()}
 function ensureDefault(){
  if(!model&&!loadingModel&&!defaultAttempted)prepareModel();
 }
+function supportsModelSimd(){
+ // Keep this module identical to the standard SIMD validation in our bundled ONNX Runtime.
+ const probe=new Uint8Array([
+  0,97,115,109,1,0,0,0,1,4,1,96,0,0,3,2,1,0,10,30,1,28,0,65,0,253,15,253,12,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,253,186,1,26,11
+ ]);
+ try{return WebAssembly.validate(probe)}catch{return false}
+}
 function prepareModel(manual=false){
  if(loadingModel)return loadingModel;
  defaultAttempted=true;
@@ -416,6 +424,8 @@ function prepareModel(manual=false){
  $("retryModel").hidden=true;meter.hidden=manual;meter.value=0;
  state.textContent=manual?"正在校验所选模型…":"正在查找本设备的模型缓存…";
  loadingModel=Promise.resolve().then(async()=>{
+   if(typeof WebAssembly==="undefined")throw Error("WebAssembly is not supported");
+   if(!supportsModelSimd())throw Error("WebAssembly SIMD is not supported");
    const {detectorCatalog,loadDefaultModel}=await import("./default-model.js");
    const select=$("modelChoice"),choiceId=select.value;
    select.replaceChildren(...detectorCatalog.map(entry=>{
@@ -459,7 +469,10 @@ function prepareModel(manual=false){
    showEquipment();
  }).catch(e=>{
    model=null;showEquipment();
-   if(/SIMD|WebAssembly.*not supported/i.test(e.message)){state.textContent="这个浏览器缺少模型需要的 WebAssembly SIMD。请更新 Chrome 或 Edge 后再打开。";$("retryModel").hidden=false;return;}
+   if(/SIMD|WebAssembly.*not supported/i.test(e.message)){
+     const missing=typeof WebAssembly==="undefined"?"WebAssembly":"WebAssembly SIMD";
+     state.textContent="当前浏览器缺少 "+missing+"，无法运行图像检测。请用新版 Chrome 或 Edge 打开工作台。你仍可查看台账、处理工单和浏览统计。";return;
+   }
    state.textContent="加载失败："+(e.message==="Failed to fetch"?"网络暂时不可用，请联网重试。已校验的分片可复用。":e.message);
    $("retryModel").hidden=false;
  }).finally(()=>{loadingModel=null;meter.hidden=true;updateDetectorControls()});
