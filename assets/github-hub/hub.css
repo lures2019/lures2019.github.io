@@ -33,6 +33,7 @@ a { color: inherit; }
 .project--qtscrcpy { --dot: #856ba1; }
 .project--burner-x { --dot: #a4753a; }
 .project--rea { --dot: #328183; }
+.project--next-ai-draw-io { --dot: #7062af; }
 .project h2 { margin: 0; font-size: clamp(1.56rem, 2.7vw, 2.55rem); font-weight: 740; letter-spacing: -.035em; line-height: 1.17; overflow-wrap: anywhere; }
 .project-summary { margin: .4rem 0 0; color: var(--secondary); font-size: clamp(1rem, 1.16vw, 1.13rem); line-height: 1.52; }
 .cover { margin-inline: clamp(.65rem, 1.22vw, 1.16rem); overflow: hidden; border-radius: calc(var(--radius) - 6px); background: #e3e4de; }
@@ -54,6 +55,7 @@ a { color: inherit; }
 .update-history a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); font-weight: 650; text-underline-offset: .22em; }
 @media (min-width: 880px) {
   .projects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .update-history:nth-child(odd) { grid-column: 1 / -1; }
   .intro { padding-block: clamp(1.65rem, 2.3vw, 2.65rem) clamp(1.05rem, 1.5vw, 1.9rem); }
   .intro h1 { font-size: clamp(2.75rem, 4.6vw, 4.55rem); }
   .project { --pad: clamp(1.12rem, 1.7vw, 1.7rem); }
@@ -68,6 +70,7 @@ a { color: inherit; }
 }
 @media (min-width: 720px) and (max-width: 879px) and (orientation: landscape) {
   .projects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .update-history:nth-child(odd) { grid-column: 1 / -1; }
   .mast { min-height: 49px; }
   .intro { padding-block: .95rem; }
 }
