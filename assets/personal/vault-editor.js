@@ -107,6 +107,9 @@ async function recordBackup (sent, base) {
 }
 
 function updateCloud (text) {
+  const researchbench = document.getElementById('researchbench-entry')
+  if (researchbench) researchbench.hidden = !cloudConnected()
+
   if (!cloudConfigured) return
   const connected = cloudConnected()
   get('cloud-connect').hidden = connected
@@ -790,4 +793,3 @@ try {
 } catch {
   notify('无法开启加密存储。请通过 HTTPS 打开，并检查浏览器的存储权限。')
 }
-

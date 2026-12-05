@@ -385,7 +385,30 @@
     }
   }
 
+  // Older statically rendered pages receive the same menu link as the current theme.
+  function ensureGithubNavigation () {
+    for (const menu of document.querySelectorAll('.menus_item > a.group')) {
+      if (menu.querySelector(':scope > span')?.textContent.trim() !== '娱乐') continue
+      const children = menu.nextElementSibling
+      if (!children?.classList.contains('menus_item_child') || children.querySelector('a[href="/github/"]')) continue
+      const entry = document.createElement('li')
+      const link = document.createElement('a')
+      link.className = 'site-page child'
+      link.href = '/github/'
+      link.setAttribute('data-no-pjax', 'data-no-pjax')
+      const icon = document.createElement('i')
+      icon.className = 'fa-fw fab fa-github'
+      icon.setAttribute('aria-hidden', 'true')
+      const label = document.createElement('span')
+      label.textContent = ' GitHub'
+      link.append(icon, label)
+      entry.append(link)
+      children.append(entry)
+    }
+  }
+
   function setup () {
+    ensureGithubNavigation()
     visits()
     observer?.disconnect()
     const section = commentPath.exec(location.pathname)?.[1]

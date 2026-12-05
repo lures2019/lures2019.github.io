@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="cover-title" lang="zh-CN"><title id="cover-title">论文阅读：书页与批注</title>
+<defs>
+  <linearGradient id="field" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#f0dfc8"/><stop offset="1" stop-color="#d9b5a2"/></linearGradient>
+  <linearGradient id="page" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fffaf0"/><stop offset="1" stop-color="#eee0c3"/></linearGradient>
+  <pattern id="flecks" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M2 3h1m12 8h2M8 17h1" stroke="#714f50" stroke-opacity=".15" stroke-width="1"/></pattern>
+  <filter id="shadow" x="-.25" y="-.45" width="1.6" height="2"><feDropShadow dx="4" dy="22" stdDeviation="21" flood-color="#523135" flood-opacity=".3"/></filter>
+</defs>
+<path fill="url(#field)" d="M0 0h960v540H0z"/>
+<circle cx="741" cy="140" r="120" fill="#d79d7c" opacity=".62"/>
+<circle cx="741" cy="140" r="95" fill="none" stroke="#fcf3df" stroke-opacity=".7"/>
+<path d="M0 396c147-44 267 13 372 30 180 30 356 13 588-61v175H0z" fill="#c98f86" opacity=".36"/>
+<path fill="url(#flecks)" d="M0 0h960v540H0z"/>
+<g aria-hidden="true">
+<path d="M173 305c-67-41-71-86-37-134m14 99c-49-10-62-27-70-56m53 20c-33-11-39-30-33-53m34 114c-25 4-50 0-78-19m56-18c5-29 14-53 46-63m-45 88c3-19 24-40 60-44" fill="none" stroke="#725654" stroke-linecap="round" stroke-width="2"/>
+<g filter="url(#shadow)">
+  <path d="M202 149c94-23 185-12 270 46 73-56 166-79 286-63l19 261c-103-10-205 12-304 58-98-54-197-61-293-49Z" fill="#713d47" stroke="#6b3b45" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M203 130c102-24 186-2 268 49 80-56 181-75 287-58l10 258c-113-12-212 17-295 68-81-43-183-62-278-52Z" fill="url(#page)" stroke="#fdf6e7" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M205 376c93-13 179 3 267 57 98-54 193-75 286-63" fill="none" stroke="#baa286" stroke-opacity=".7" stroke-width="1.5"/>
+  <path d="M471 179c-11 63-11 157 2 263" fill="none" stroke="#a88770" stroke-opacity=".65" stroke-width="2"/>
+</g>
+<path d="M368 153c29 5 52 15 72 28l-1 95-27-24-25 12 2-103Z" fill="#ab635e"/>
+<path d="M236 188c43-5 87 1 123 16m-123 8c43-5 89 1 137 22m-139 6c46-4 93 8 121 21m-123 4c45-4 92 9 162 38m-163-11c53-6 112 10 184 47m-185-20c39-4 84 8 120 20" fill="none" stroke="#a99580" stroke-linecap="round" stroke-width="3"/>
+<path d="M516 208c68-37 140-48 204-43m-204 70c62-31 104-43 152-44m-152 73c61-31 118-48 199-49m-198 78c61-30 121-54 199-53m-198 79c80-40 131-50 198-53m-194 79c64-36 114-51 162-51" fill="none" stroke="#958772" stroke-linecap="round" stroke-width="3"/>
+<path d="M515 262c39-18 83-34 132-42" fill="none" stroke="#d58a6f" stroke-linecap="round" stroke-opacity=".78" stroke-width="7"/>
+<g transform="rotate(32 710 367)">
+  <path d="M697 267h12a7 7 0 0 1 7 7v159l-13 24-13-24V274a7 7 0 0 1 7-7Z" fill="#467267" stroke="#365750" stroke-width="1.5"/>
+  <path d="M690 420h26v13l-13 24-13-24Z" fill="#e2ba88"/>
+  <path d="m697 448 6 9 5-9" fill="#263f39"/>
+  <path d="M703 280v130" stroke="#8db49d" stroke-width="2"/>
+</g>
+<path d="M815 210v29m-14-15h28M141 119v23m-11-12h22" stroke="#996565" stroke-opacity=".7" stroke-width="2"/>
+<path d="M768 475h106m-106 13h67M90 443h49" stroke="#84635d" stroke-opacity=".6" stroke-width="1.5" stroke-dasharray="3 6"/>
+</g>
+</svg>

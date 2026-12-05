@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540" role="img" aria-labelledby="cover-title" lang="zh-CN"><title id="cover-title">科研分析：趋势与分布</title>
+<defs>
+  <linearGradient id="field" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#11263e"/><stop offset="1" stop-color="#293954"/></linearGradient>
+  <linearGradient id="panel" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#33506d"/><stop offset="1" stop-color="#193449"/></linearGradient>
+  <linearGradient id="fade" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#6ec4b2" stop-opacity=".42"/><stop offset="1" stop-color="#6ec4b2" stop-opacity="0"/></linearGradient>
+  <pattern id="grid" width="58" height="36" patternUnits="userSpaceOnUse"><path d="M0 0h58v36" fill="none" stroke="#c4dcea" stroke-opacity=".15"/></pattern>
+  <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#b6dcde" opacity=".24"/></pattern>
+  <filter id="shadow" x="-.25" y="-.3" width="1.6" height="1.8"><feDropShadow dx="5" dy="17" stdDeviation="19" flood-color="#071b30" flood-opacity=".5"/></filter>
+</defs>
+<path fill="url(#field)" d="M0 0h960v540H0z"/>
+<path fill="url(#dots)" d="M0 0h960v540H0z"/>
+<g aria-hidden="true">
+<circle cx="210" cy="143" r="98" fill="none" stroke="#c4ebe5" opacity=".27"/><circle cx="210" cy="143" r="120" fill="none" stroke="#c4ebe5" stroke-dasharray="4 10" opacity=".26"/>
+<path d="M72 257C144 240 163 181 221 161s99 4 150-39 91-49 154-61" fill="none" stroke="#64c2b3" stroke-opacity=".45" stroke-width="2"/>
+<circle cx="163" cy="199" r="7" fill="#edaf83"/><circle cx="235" cy="156" r="5" fill="#9ddcc9"/>
+<g filter="url(#shadow)">
+  <rect x="117" y="129" width="539" height="284" rx="20" fill="url(#panel)" stroke="#7694aa" stroke-width="1.5"/>
+  <rect x="597" y="234" width="261" height="214" rx="17" fill="#e4e8de" stroke="#eef2e8" stroke-width="1.5"/>
+</g>
+<path d="M117 175h539" stroke="#9cb3c0" stroke-opacity=".32"/>
+<circle cx="144" cy="152" r="4" fill="#e7ad82"/><circle cx="158" cy="152" r="4" fill="#88cfbb"/><circle cx="172" cy="152" r="4" fill="#a4bcc9"/>
+<path d="M558 151h61m-84 0h11" stroke="#a9c1d1" stroke-linecap="round" stroke-opacity=".67" stroke-width="2"/>
+<path fill="url(#grid)" d="M151 195h454v175H151z"/>
+<path d="M153 319c51 15 67-42 118-35s75 24 105-14 53-79 87-61 52 37 80 4 42-23 64-34v191H153Z" fill="url(#fade)"/>
+<path d="M151 369h454m-454 0V196" fill="none" stroke="#aebfca" stroke-opacity=".65"/>
+<path d="M153 319c51 15 67-42 118-35s75 24 105-14 53-79 87-61 52 37 80 4 42-23 64-34" fill="none" stroke="#80dcc5" stroke-linecap="round" stroke-width="4"/>
+<path d="M153 350c78-1 87-17 129-22 64-8 89 20 136 0 26-11 65-69 103-64 21 2 48 31 84 3" fill="none" stroke="#f2a978" stroke-linecap="round" stroke-dasharray="2 8" stroke-width="3"/>
+<g fill="#f4fbf0" stroke="#4ba897" stroke-width="2">
+  <circle cx="153" cy="319" r="5"/><circle cx="272" cy="283" r="5"/><circle cx="377" cy="269" r="5"/><circle cx="457" cy="206" r="5"/><circle cx="541" cy="214" r="5"/>
+</g>
+<path d="M623 261h72m-72 17h49" stroke="#4b6d6b" stroke-linecap="round" stroke-width="3"/>
+<path d="M622 409h210m-210-39h210m-210-39h210m-210-39h210" stroke="#718b89" stroke-opacity=".36"/>
+<path d="M644 408v-35h22v35m23 0v-65h22v65m23 0v-42h22v42m23 0v-90h22v90" fill="#7ab7a6" stroke="#509d8f"/>
+<path d="M644 409v-17h22v17m23 0v-26h22v26m23 0v-30h22v30m23 0v-48h22v48" fill="#da8c65" fill-opacity=".91"/>
+<path d="M744 114v30m-15-15h30M810 175v22m-11-11h22" stroke="#afd7d3" stroke-opacity=".8" stroke-width="2"/>
+<path d="M130 462h112m-112 14h62m548-398h93" stroke="#a8c9ce" stroke-opacity=".55" stroke-width="2" stroke-dasharray="3 7"/>
+</g>
+</svg>
